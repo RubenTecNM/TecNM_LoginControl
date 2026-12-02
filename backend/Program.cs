@@ -54,11 +54,29 @@ builder.Services.AddControllers();
 builder.Services.AddScoped<ModuleAdminService>();
 builder.Services.AddScoped<ModuleExchangeService>();
 builder.Services.AddSessionAuthentication(configuration);
-builder.Services.AddDbContext<TecNMDbContext>(options => options.UseNpgsql(connectionString));
+builder.Services.AddDbContext<TecNMDbContext>(options =>
+{
+    options.UseNpgsql(connectionString);
+    if (builder.Environment.IsDevelopment())
+    {
+        options.EnableDetailedErrors();
+        options.EnableSensitiveDataLogging();
+    }
+});
 builder.Services.AddCors(options => options.AddPolicy(FrontendCors, policy =>
     policy.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod().AllowCredentials()));
 
+if (builder.Environment.IsDevelopment())
+{
+    Microsoft.IdentityModel.Logging.IdentityModelEventSource.ShowPII = true;
+}
+
 var app = builder.Build();
+
+if (app.Environment.IsDevelopment())
+{
+    app.UseDeveloperExceptionPage();
+}
 
 app.UseHttpsRedirection();
 app.UseCors(FrontendCors);
@@ -68,13 +86,17 @@ app.MapGet("/api/health/database", async (TecNMDbContext db, CancellationToken c
 {
     try
     {
-        return await db.Database.CanConnectAsync(cancellationToken)
-            ? Results.Ok(new { status = "ok" })
-            : Results.Json(new { status = "error" }, statusCode: 503);
+        await db.Database.OpenConnectionAsync(cancellationToken);
+        await db.Database.CloseConnectionAsync();
+        return Results.Ok(new { status = "ok" });
     }
-    catch (Exception)
+    catch (Exception ex)
     {
-        return Results.Json(new { status = "error" }, statusCode: 503);
+        return Results.Json(
+            app.Environment.IsDevelopment()
+                ? new { status = "error", detail = ex.Message }
+                : new { status = "error", detail = (string?)null },
+            statusCode: 503);
     }
 });
 app.MapControllers();

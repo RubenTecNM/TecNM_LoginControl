@@ -5,11 +5,15 @@ services:
     container_name: ${TECNM_BACKEND_CONTAINER_NAME:-TecNM_LoginControl_Backend}
     env_file: ./backend/.env
     environment:
-      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_ENVIRONMENT: Development
+      Logging__LogLevel__Default: Debug
+      Logging__LogLevel__Microsoft.AspNetCore: Information
+      Logging__LogLevel__Microsoft.AspNetCore.Authentication: Debug
+      Logging__LogLevel__Microsoft.IdentityModel: Debug
       ASPNETCORE_URLS: https://+:8081
       ASPNETCORE_Kestrel__Certificates__Default__Path: /https/localhost.crt
       ASPNETCORE_Kestrel__Certificates__Default__KeyPath: /https/localhost.key
-      Cors__AllowedOrigins: https://localhost:${TECNM_FRONTEND_PORT:-5173},https://127.0.0.1:${TECNM_FRONTEND_PORT:-5173}
+      Cors__AllowedOrigins: https://10.12.13.141,https://10.12.13.141:${TECNM_FRONTEND_PORT:-6010},https://localhost,https://localhost:${TECNM_FRONTEND_PORT:-6010}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
@@ -21,7 +25,9 @@ services:
     build: ./frontend
     container_name: ${TECNM_FRONTEND_CONTAINER_NAME:-TecNM_LoginControl_Frontend}
     ports:
-      - "${TECNM_FRONTEND_PORT:-5173}:443"
+      - "80:80"
+      - "443:443"
+      - "${TECNM_FRONTEND_PORT:-6010}:443"
     volumes:
       - ./.docker/certs:/https:ro
     restart: unless-stopped
