@@ -69,3 +69,4 @@ Thumbs.db
 
 # Python helper caches
 __pycache__/
+backend/modules.import.txt

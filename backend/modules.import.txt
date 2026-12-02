@@ -1,6 +1,0 @@
-# Archivo de importación automática de módulos al iniciar el backend.
-# Consulta la especificación completa en: backend/modules.import.layout.txt
-# Formato: name | entry_url | is_active | api_key | id_opcional
-
-# Ejemplo:
-TecNM_Incomes | http://10.12.13.141:6030 | true | tecnm_incomes_live_key_9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c3d2e1f0a9b8c7d6e
