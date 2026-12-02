@@ -55,7 +55,8 @@ CREATE TABLE modules (
     name varchar(150) NOT NULL CHECK (name ~ '[^[:space:]]'),
     entry_url text NOT NULL,
     api_key_hash bytea NOT NULL CHECK (octet_length(api_key_hash) = 32),
-    is_active boolean NOT NULL
+    is_active boolean NOT NULL,
+    admin_only boolean NOT NULL DEFAULT false
 );
 CREATE TABLE user_modules (
     user_id uuid NOT NULL REFERENCES users(id),

@@ -8,8 +8,8 @@ using TecNM.Api.Data;
 
 namespace TecNM.Api.Modules.ModuleAccess;
 
-public sealed record ModuleInput(string Name, string EntryUrl, [property: JsonRequired] bool IsActive);
-public sealed record ModuleView(Guid Id, string Name, string EntryUrl, bool IsActive);
+public sealed record ModuleInput(string Name, string EntryUrl, [property: JsonRequired] bool IsActive, bool AdminOnly = false);
+public sealed record ModuleView(Guid Id, string Name, string EntryUrl, bool IsActive, bool AdminOnly = false);
 public sealed record ModuleCreated(ModuleView Module, string ApiKey);
 public sealed record AssignmentInput([property: JsonRequired] bool IsActive);
 public sealed record AssignmentBatch(string Mode, Guid[]? UserIds, [property: JsonRequired] bool IsActive);
@@ -38,7 +38,7 @@ public sealed class ModuleAdminService(TecNMDbContext db)
     public async Task<ModuleCreated> CreateAsync(ModuleInput input, CancellationToken ct)
     {
         Validate(input); var key = NewSecret();
-        var module = new ExternalModule { Id = Guid.NewGuid(), Name = input.Name.Trim(), EntryUrl = input.EntryUrl, IsActive = input.IsActive, ApiKeyHash = Hash(key) };
+        var module = new ExternalModule { Id = Guid.NewGuid(), Name = input.Name.Trim(), EntryUrl = input.EntryUrl, IsActive = input.IsActive, AdminOnly = input.AdminOnly, ApiKeyHash = Hash(key) };
         db.Add(module); await db.SaveChangesAsync(ct); return new(View(module), key);
     }
     public async Task<ModuleView> UpdateAsync(Guid id, ModuleInput input, CancellationToken ct)
@@ -46,7 +46,7 @@ public sealed class ModuleAdminService(TecNMDbContext db)
         Validate(input); await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         var module = await RequireModule(id, ct);
         if (module.EntryUrl != input.EntryUrl) await InvalidateAsync(id, ct);
-        module.Name = input.Name.Trim(); module.EntryUrl = input.EntryUrl; module.IsActive = input.IsActive;
+        module.Name = input.Name.Trim(); module.EntryUrl = input.EntryUrl; module.IsActive = input.IsActive; module.AdminOnly = input.AdminOnly;
         await db.SaveChangesAsync(ct); await transaction.CommitAsync(ct); return View(module);
     }
     public async Task<string> RotateAsync(Guid id, CancellationToken ct)
@@ -68,13 +68,36 @@ public sealed class ModuleAdminService(TecNMDbContext db)
     }
     public async Task<object> UserModulesAsync(Guid userId, CancellationToken ct)
     {
-        if (!await db.Set<User>().AnyAsync(x => x.Id == userId, ct)) throw new ModuleAccessException(404, "Usuario no encontrado.");
-        return await db.Set<ExternalModule>().AsNoTracking().OrderBy(x => x.Name).Select(x => new { x.Id, x.Name, x.EntryUrl, ModuleActive = x.IsActive, IsActive = db.Set<UserModule>().Any(a => a.ModuleId == x.Id && a.UserId == userId && a.IsActive) }).ToListAsync(ct);
+        var userInfo = await db.Set<User>().AsNoTracking()
+            .Where(x => x.Id == userId)
+            .Select(x => new { IsAdmin = x.UserType.Code == "admin" || x.UserType.Code == "superadmin" })
+            .SingleOrDefaultAsync(ct) ?? throw new ModuleAccessException(404, "Usuario no encontrado.");
+        return await db.Set<ExternalModule>().AsNoTracking().OrderBy(x => x.Name)
+            .Select(x => new
+            {
+                x.Id,
+                x.Name,
+                x.EntryUrl,
+                ModuleActive = x.IsActive,
+                x.AdminOnly,
+                IsActive = (!x.AdminOnly || userInfo.IsAdmin) && !db.Set<UserModule>().Any(a => a.ModuleId == x.Id && a.UserId == userId && !a.IsActive)
+            }).ToListAsync(ct);
     }
     public async Task<object> ModuleUsersAsync(Guid moduleId, CancellationToken ct)
     {
-        await RequireModule(moduleId, ct);
-        return await db.Set<User>().AsNoTracking().OrderBy(x => x.FirstNames).ThenBy(x => x.Id).Select(x => new { x.Id, x.FirstNames, x.PaternalLastName, x.MaternalLastName, x.GoogleEmail, x.MicrosoftEmail, IsActive = db.Set<UserModule>().Any(a => a.ModuleId == moduleId && a.UserId == x.Id && a.IsActive) }).ToListAsync(ct);
+        var module = await RequireModule(moduleId, ct);
+        return await db.Set<User>().AsNoTracking().OrderBy(x => x.FirstNames).ThenBy(x => x.Id)
+            .Select(x => new
+            {
+                x.Id,
+                x.FirstNames,
+                x.PaternalLastName,
+                x.MaternalLastName,
+                x.GoogleEmail,
+                x.MicrosoftEmail,
+                IsActive = (!module.AdminOnly || x.UserType.Code == "admin" || x.UserType.Code == "superadmin")
+                    && !db.Set<UserModule>().Any(a => a.ModuleId == moduleId && a.UserId == x.Id && !a.IsActive)
+            }).ToListAsync(ct);
     }
     public async Task<BatchResult> SetAssignmentAsync(Guid userId, Guid moduleId, bool active, CancellationToken ct)
     {

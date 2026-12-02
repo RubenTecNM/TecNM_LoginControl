@@ -10,6 +10,7 @@ public sealed class ExternalModule
     public string EntryUrl { get; set; } = "";
     public byte[] ApiKeyHash { get; set; } = [];
     public bool IsActive { get; set; }
+    public bool AdminOnly { get; set; }
 }
 public sealed class UserModule
 {
@@ -42,7 +43,7 @@ public static class ModuleMappings
         var m = model.Entity<ExternalModule>();
         m.ToTable("modules"); m.HasKey(x => x.Id);
         m.Property(x => x.Id).HasColumnName("id"); m.Property(x => x.Name).HasColumnName("name").HasMaxLength(150);
-        m.Property(x => x.EntryUrl).HasColumnName("entry_url"); m.Property(x => x.ApiKeyHash).HasColumnName("api_key_hash"); m.Property(x => x.IsActive).HasColumnName("is_active");
+        m.Property(x => x.EntryUrl).HasColumnName("entry_url"); m.Property(x => x.ApiKeyHash).HasColumnName("api_key_hash"); m.Property(x => x.IsActive).HasColumnName("is_active"); m.Property(x => x.AdminOnly).HasColumnName("admin_only").HasDefaultValue(false);
         var u = model.Entity<UserModule>();
         u.ToTable("user_modules"); u.HasKey(x => new { x.UserId, x.ModuleId });
         u.Property(x => x.UserId).HasColumnName("user_id"); u.Property(x => x.ModuleId).HasColumnName("module_id"); u.Property(x => x.IsActive).HasColumnName("is_active");
