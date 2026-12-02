@@ -64,7 +64,7 @@ public sealed class ModuleExchangeService(TecNMDbContext db)
             await tx.CommitAsync(ct);
             return Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(
                 "/api/modules/authorize",
-                new Dictionary<string, string?> { ["ticket"] = code });
+                new Dictionary<string, string?> { ["ticket"] = code, ["state"] = ModuleAdminService.NewSecret() });
         }
         catch (Exception e) when (ModuleAdminService.IsSerializationConflict(e))
         {
