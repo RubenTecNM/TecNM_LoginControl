@@ -1,6 +1,8 @@
 using System.Data;
 using System.Security.Cryptography;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Hosting;
 using Npgsql;
 using TecNM.Api.Data;
 
@@ -8,7 +10,7 @@ namespace TecNM.Api.Modules.ModuleAccess;
 
 public sealed record ExchangeInput(Guid ModuleId, string Code);
 public sealed record ValidateSessionInput(Guid ModuleId, Guid UserId, Guid SessionId, DateTimeOffset ExpiresAt);
-public sealed class ModuleExchangeService(TecNMDbContext db)
+public sealed class ModuleExchangeService(TecNMDbContext db, IHostEnvironment? environment = null)
 {
     private async Task<bool> IsAdminUserAsync(Guid userId, CancellationToken ct) =>
         await db.Set<User>().AsNoTracking()
@@ -33,11 +35,12 @@ public sealed class ModuleExchangeService(TecNMDbContext db)
     public async Task<List<ModuleView>> ListAsync(Guid userId, CancellationToken ct)
     {
         var isAdmin = await IsAdminUserAsync(userId, ct);
-        return await AccessibleModulesQuery(userId, isAdmin)
+        var isDevelopment = environment?.IsDevelopment() == true;
+        var modules = await AccessibleModulesQuery(userId, isAdmin)
             .AsNoTracking()
             .OrderBy(m => m.Name)
-            .Select(m => new ModuleView(m.Id, m.Name, m.EntryUrl, m.IsActive, m.AdminOnly))
             .ToListAsync(ct);
+        return modules.Select(m => ModuleAdminService.View(m, isDevelopment)).ToList();
     }
 
     public async Task<string> LaunchAsync(Guid userId, Guid moduleId, CancellationToken ct)
@@ -62,9 +65,10 @@ public sealed class ModuleExchangeService(TecNMDbContext db)
             });
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
-            return Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(
-                "/api/modules/authorize",
-                new Dictionary<string, string?> { ["ticket"] = code, ["state"] = ModuleAdminService.NewSecret() });
+            return QueryHelpers.AddQueryString(
+                ModuleAdminService.ResolveRemoteLoginUrl(module.EntryUrl),
+                "ticket",
+                code);
         }
         catch (Exception e) when (ModuleAdminService.IsSerializationConflict(e))
         {
@@ -103,8 +107,8 @@ public sealed class ModuleExchangeService(TecNMDbContext db)
             });
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
-            return Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(
-                module.EntryUrl,
+            return QueryHelpers.AddQueryString(
+                ModuleAdminService.ResolveRemoteLoginUrl(module.EntryUrl),
                 new Dictionary<string, string?> { ["code"] = code, ["state"] = state });
         }
         catch (Exception e) when (ModuleAdminService.IsSerializationConflict(e))

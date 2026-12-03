@@ -3,13 +3,20 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Hosting;
 using Npgsql;
 using TecNM.Api.Data;
 
 namespace TecNM.Api.Modules.ModuleAccess;
 
 public sealed record ModuleInput(string Name, string EntryUrl, [property: JsonRequired] bool IsActive, bool AdminOnly = false);
-public sealed record ModuleView(Guid Id, string Name, string EntryUrl, bool IsActive, bool AdminOnly = false);
+public sealed record ModuleView(
+    Guid Id,
+    string Name,
+    string EntryUrl,
+    bool IsActive,
+    bool AdminOnly = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? DebugWarning = null);
 public sealed record ModuleCreated(ModuleView Module, string ApiKey);
 public sealed record AssignmentInput([property: JsonRequired] bool IsActive);
 public sealed record AssignmentBatch(string Mode, Guid[]? UserIds, [property: JsonRequired] bool IsActive);
@@ -19,35 +26,80 @@ public sealed class ModuleAccessException(int statusCode, string message) : Exce
     public int StatusCode { get; } = statusCode;
 }
 
-public sealed class ModuleAdminService(TecNMDbContext db)
+public sealed class ModuleAdminService(TecNMDbContext db, IHostEnvironment? environment = null)
 {
+    private bool IsDevelopment => environment?.IsDevelopment() == true;
+
     public static string NewSecret() => Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
     public static byte[] Hash(string value) => SHA256.HashData(Encoding.UTF8.GetBytes(value));
-    public static ModuleView View(ExternalModule x) => new(x.Id, x.Name, x.EntryUrl, x.IsActive);
-    public Task<List<ModuleView>> ListAsync(CancellationToken ct) => db.Set<ExternalModule>().AsNoTracking()
-        .OrderBy(x => x.Name).Select(x => new ModuleView(x.Id, x.Name, x.EntryUrl, x.IsActive)).ToListAsync(ct);
-    private static void Validate(ModuleInput input)
+    public static ModuleView View(ExternalModule x, bool isDevelopment = false) =>
+        new(x.Id, x.Name, x.EntryUrl, x.IsActive, x.AdminOnly, GetDebugWarning(x.EntryUrl, isDevelopment));
+
+    public async Task<List<ModuleView>> ListAsync(CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(input.Name) || input.Name.Trim().Length > 150
-            || !Uri.TryCreate(input.EntryUrl, UriKind.Absolute, out var uri) || uri.Scheme != "https"
-            || !string.IsNullOrEmpty(uri.UserInfo) || !string.IsNullOrEmpty(uri.Fragment)
-            || uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries)
-                .Any(x => new[] { "code", "state", "ticket" }.Contains(Uri.UnescapeDataString(x.Split('=')[0]), StringComparer.OrdinalIgnoreCase)))
-            throw new ModuleAccessException(400, "Nombre o URL de módulo inválidos.");
+        var modules = await db.Set<ExternalModule>().AsNoTracking()
+            .OrderBy(x => x.Name)
+            .ToListAsync(ct);
+        return modules.Select(x => View(x, IsDevelopment)).ToList();
     }
+
+    public static string? GetDebugWarning(string entryUrl, bool isDevelopment)
+    {
+        if (!isDevelopment || TryNormalizeEntryUrl(entryUrl, out _, out var scheme)) return null;
+        return string.Equals(scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)
+            ? "Inaccesible por falta de certificado HTTPS (usa HTTP y requiere HTTPS)."
+            : "Inaccesible: la URL registrada debe ser un sitio base HTTPS válido.";
+    }
+
+    public static string ResolveRemoteLoginUrl(string entryUrl) =>
+        $"{NormalizeEntryUrl(entryUrl)}/auth/remote-login";
+
+    private static bool TryNormalizeEntryUrl(string entryUrl, out string normalized, out string? scheme)
+    {
+        normalized = "";
+        scheme = null;
+        if (string.IsNullOrWhiteSpace(entryUrl)
+            || entryUrl.Contains('?')
+            || entryUrl.Contains('#')
+            || !Uri.TryCreate(entryUrl.Trim(), UriKind.Absolute, out var uri))
+            return false;
+        scheme = uri.Scheme;
+        if (uri.Scheme != Uri.UriSchemeHttps
+            || string.IsNullOrEmpty(uri.Host)
+            || !string.IsNullOrEmpty(uri.UserInfo)
+            || !string.IsNullOrEmpty(uri.Fragment)
+            || !string.IsNullOrEmpty(uri.Query)
+            || uri.AbsolutePath != "/")
+            return false;
+        normalized = uri.GetLeftPart(UriPartial.Authority);
+        return true;
+    }
+
+    private static string NormalizeEntryUrl(string entryUrl) =>
+        TryNormalizeEntryUrl(entryUrl, out var normalized, out _)
+            ? normalized
+            : throw new ModuleAccessException(400, "Nombre o URL de módulo inválidos.");
+
+    private static string Validate(ModuleInput input)
+    {
+        if (string.IsNullOrWhiteSpace(input.Name) || input.Name.Trim().Length > 150)
+            throw new ModuleAccessException(400, "Nombre o URL de módulo inválidos.");
+        return NormalizeEntryUrl(input.EntryUrl);
+    }
+
     public async Task<ModuleCreated> CreateAsync(ModuleInput input, CancellationToken ct)
     {
-        Validate(input); var key = NewSecret();
-        var module = new ExternalModule { Id = Guid.NewGuid(), Name = input.Name.Trim(), EntryUrl = input.EntryUrl, IsActive = input.IsActive, AdminOnly = input.AdminOnly, ApiKeyHash = Hash(key) };
-        db.Add(module); await db.SaveChangesAsync(ct); return new(View(module), key);
+        var entryUrl = Validate(input); var key = NewSecret();
+        var module = new ExternalModule { Id = Guid.NewGuid(), Name = input.Name.Trim(), EntryUrl = entryUrl, IsActive = input.IsActive, AdminOnly = input.AdminOnly, ApiKeyHash = Hash(key) };
+        db.Add(module); await db.SaveChangesAsync(ct); return new(View(module, IsDevelopment), key);
     }
     public async Task<ModuleView> UpdateAsync(Guid id, ModuleInput input, CancellationToken ct)
     {
-        Validate(input); await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        var entryUrl = Validate(input); await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         var module = await RequireModule(id, ct);
-        if (module.EntryUrl != input.EntryUrl) await InvalidateAsync(id, ct);
-        module.Name = input.Name.Trim(); module.EntryUrl = input.EntryUrl; module.IsActive = input.IsActive; module.AdminOnly = input.AdminOnly;
-        await db.SaveChangesAsync(ct); await transaction.CommitAsync(ct); return View(module);
+        if (module.EntryUrl != entryUrl) await InvalidateAsync(id, ct);
+        module.Name = input.Name.Trim(); module.EntryUrl = entryUrl; module.IsActive = input.IsActive; module.AdminOnly = input.AdminOnly;
+        await db.SaveChangesAsync(ct); await transaction.CommitAsync(ct); return View(module, IsDevelopment);
     }
     public async Task<string> RotateAsync(Guid id, CancellationToken ct)
     {
@@ -121,7 +173,8 @@ public sealed class ModuleAdminService(TecNMDbContext db)
                 foreach (var id in ids)
                 {
                     if (existing.TryGetValue(id, out var row)) { if (row.IsActive == input.IsActive) unchanged++; else { row.IsActive = input.IsActive; changed++; } }
-                    else if (input.IsActive) { db.Add(new UserModule { UserId = id, ModuleId = moduleId, IsActive = true }); created++; }
+                    else if (!input.IsActive) { db.Add(new UserModule { UserId = id, ModuleId = moduleId, IsActive = false }); created++; }
+                    // Under opt-out access, users without a user_modules row already have access, so enabling stays a no-op.
                     else unchanged++;
                 }
                 await db.SaveChangesAsync(ct); await transaction.CommitAsync(ct); return new(created, changed, unchanged);

@@ -6,13 +6,13 @@ El usuario inicia sesión únicamente en LoginControl. El servicio externo recib
 
 ## 1. Datos para registrar el servicio
 
-El equipo del servicio debe proporcionar su nombre y la URL completa que recibirá los accesos. Esa URL se registra como destino del módulo en LoginControl.
+El equipo del servicio debe proporcionar su nombre y la **URL base HTTPS del sitio** (sin path distinto de `/`, sin query, sin fragmento y sin userinfo). El módulo externo tiene la obligación de exponer la ruta fija `/auth/remote-login` sobre HTTPS: LoginControl resuelve automáticamente `<URL del sitio>/auth/remote-login` tanto para el envío de `ticket` como para el de `code` y `state`.
 
 Ejemplo:
 
 ```text
 Nombre: Servicio Social
-URL de recepción: https://serviciosocialtecmonclova.com/acceso/
+URL del sitio: https://serviciosocialtecmonclova.com
 ```
 
 LoginControl entregará al equipo estos tres valores:
@@ -27,14 +27,14 @@ LoginControl entregará al equipo estos tres valores:
 
 ## 2. Peticiones que recibe el servicio
 
-La misma URL registrada debe aceptar dos llegadas GET: primero `ticket`; después `code` y `state`. No muestran un formulario de login.
+La ruta fija `/auth/remote-login` del sitio registrado debe aceptar dos llegadas GET en el flujo de 2 pasos: primero `ticket`; después `code` y `state`. No muestran un formulario de login.
 
 ### Primera llegada: preparar correlación
 
-El navegador del usuario llega desde LoginControl:
+El navegador del usuario llega desde LoginControl (`launch` -> `<URL del sitio>/auth/remote-login?ticket=...`):
 
 ```http
-GET /acceso/?ticket=TICKET_TEMPORAL HTTP/1.1
+GET /auth/remote-login?ticket=TICKET_TEMPORAL HTTP/1.1
 Host: serviciosocialtecmonclova.com
 ```
 
@@ -42,19 +42,19 @@ Tomar `ticket` de la query string. No es un código canjeable. El servicio gener
 
 ```http
 HTTP/1.1 302 Found
-Set-Cookie: module_state=0123456789abcdef0123456789abcdef; Path=/acceso/; Max-Age=120; HttpOnly; Secure; SameSite=Lax
+Set-Cookie: module_state=0123456789abcdef0123456789abcdef; Path=/auth/remote-login; Max-Age=120; HttpOnly; Secure; SameSite=Lax
 Referrer-Policy: no-referrer
 Location: https://logintecmonclova.com/api/modules/authorize?ticket=TICKET_TEMPORAL&state=0123456789abcdef0123456789abcdef
 ```
 
 Esta redirección la sigue el navegador, que lleva su sesión central. No sustituirla por una petición del backend. La URL real de `/api/modules/authorize` se entrega junto con la URL de canje. El ticket vence en 60 segundos y solo se autoriza una vez.
 
-LoginControl verifica que la sesión del navegador corresponda al usuario del ticket y que conserve acceso al módulo. Consume el ticket y redirige a la URL registrada con un código nuevo y el mismo `state`. Si no coincide la sesión o falla la autorización, no regresa un código válido.
+LoginControl verifica que la sesión del navegador corresponda al usuario del ticket y que conserve acceso al módulo. Consume el ticket y redirige a `<URL del sitio>/auth/remote-login` con un código nuevo y el mismo `state`. Si no coincide la sesión o falla la autorización, no regresa un código válido.
 
 ### Segunda llegada: comprobar correlación
 
 ```http
-GET /acceso/?code=CODIGO_TEMPORAL&state=0123456789abcdef0123456789abcdef HTTP/1.1
+GET /auth/remote-login?code=CODIGO_TEMPORAL&state=0123456789abcdef0123456789abcdef HTTP/1.1
 Host: serviciosocialtecmonclova.com
 Cookie: module_state=0123456789abcdef0123456789abcdef
 ```
@@ -65,7 +65,7 @@ Cookie: module_state=0123456789abcdef0123456789abcdef
 | `state` | Query string | Debe coincidir exactamente con la cookie temporal propia. |
 | `module_state` | Cookie del servicio | Valor creado en la primera llegada; su nombre puede adaptarse. |
 
-El servicio compara `state` con su cookie, exige coincidencia y elimina esa cookie. Si falta alguno o no coincide, rechaza el acceso: no canjea ni crea sesión. La cookie se elimina usando el mismo nombre y Path con `Max-Age=0`.
+El servicio compara `state` con su cookie, exige coincidencia y elimina esa cookie. Si falta alguno o no coincide, rechaza el acceso: no canjea ni crea sesión. La cookie se elimina usando el mismo nombre y Path (`Path=/auth/remote-login` o `/auth/`) con `Max-Age=0`.
 
 Después toma `code` de la query string y conserva su valor exacto. El código es opaco, no un JWT. Vence en 60 segundos desde su generación y admite un solo canje exitoso. Ticket y código son strings hexadecimales de 64 caracteres; los textos de los ejemplos son marcadores para sustituir.
 
@@ -126,9 +126,9 @@ Al recibir el canje, LoginControl comprueba:
 1. Que la API key autentique al módulo indicado por `moduleId`.
 2. Que el módulo esté activo.
 3. Que el código exista, corresponda a ese módulo, no haya vencido y no se haya usado.
-4. Que el usuario asociado siga existiendo y su asignación al módulo continúe activa.
+4. Que el usuario asociado siga existiendo, conserve acceso al módulo (sin exclusión y respetando `adminOnly`) y su sesión central siga vigente y sin revocación.
 
-Si todo es válido, LoginControl marca el código como usado y devuelve los datos del usuario en la respuesta de ese mismo `POST`. No hace otra petición a Servicio Social. Si llegan dos canjes simultáneos con el mismo código, solo uno obtiene la identidad.
+Si todo es válido, LoginControl marca el código como usado y devuelve los datos del usuario y de la sesión central en la respuesta de ese mismo `POST`. No hace otra petición a Servicio Social. Si llegan dos canjes simultáneos con el mismo código, solo uno obtiene la identidad.
 
 Respuesta exitosa:
 
@@ -145,6 +145,10 @@ Cache-Control: no-store
     "maternalLastName": "López",
     "googleEmail": "ana.ejemplo@itsmva.edu.mx",
     "microsoftEmail": "ana.ejemplo@monclova.tecnm.mx"
+  },
+  "session": {
+    "id": "33333333-3333-4333-8333-333333333333",
+    "expiresAt": "2026-12-03T20:00:00+00:00"
   }
 }
 ```
@@ -157,6 +161,8 @@ Cache-Control: no-store
 | `user.maternalLastName` | String o `null` | Apellido materno; también puede ser una cadena vacía. |
 | `user.googleEmail` | String o `null` | Correo institucional de Google registrado. |
 | `user.microsoftEmail` | String o `null` | Correo institucional de Microsoft registrado. |
+| `session.id` | String UUID | Identificador de la sesión central asociada al canje; enviarlo al validar vigencia. |
+| `session.expiresAt` | String ISO 8601 | Fecha y hora de expiración de la sesión central; enviarla al validar vigencia. |
 
 El usuario puede tener uno o ambos correos. No asumir que los dos campos contienen texto. Los campos provienen del registro local de LoginControl; la respuesta no incluye JWT central, contraseña ni permisos internos del servicio.
 
@@ -190,3 +196,28 @@ Cache-Control: no-store
 Usar el estado HTTP para decidir éxito o rechazo; el texto es para mostrar el error. Ante error de red, respuesta inesperada o timeout, tampoco se inicia sesión. La página de recepción y sus redirecciones deben usar `Referrer-Policy: no-referrer` y no cargar recursos de terceros antes de limpiar los parámetros.
 
 Para obtener otro código, el usuario vuelve a seleccionar el módulo desde LoginControl. Un código ya consumido no vuelve a entregar identidad, aunque el servicio no haya recibido la respuesta anterior.
+
+## 6. Validación de sesión central (`POST /api/modules/validate-session`)
+
+Para respetar el cierre de sesión central o revocaciones de acceso, el backend del servicio debe consultar periódicamente o en cada petición protegida si la sesión central entregada en el canje sigue vigente:
+
+```http
+POST /api/modules/validate-session HTTP/1.1
+Host: logintecmonclova.com
+Authorization: Bearer API_KEY_DEL_MODULO
+Content-Type: application/json
+
+{
+  "moduleId": "22222222-2222-4222-8222-222222222222",
+  "userId": "11111111-1111-4111-8111-111111111111",
+  "sessionId": "33333333-3333-4333-8333-333333333333",
+  "expiresAt": "2026-12-03T20:00:00+00:00"
+}
+```
+
+| Respuesta | Significado |
+| --- | --- |
+| `204 No Content` | La sesión central, el módulo y el acceso del usuario siguen vigentes. |
+| `401 Unauthorized` | API key inválida, sesión inválida/expirada/revocada, módulo inactivo o usuario sin acceso vigente. |
+
+Ante `401`, error de red o timeout, el servicio debe denegar la petición y cerrar su sesión local.

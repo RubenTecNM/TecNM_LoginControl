@@ -7,6 +7,8 @@ using Xunit;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Hosting;
 using TecNM.Api.Modules.Session;
 
 namespace TecNM.Session.Tests;
@@ -49,16 +51,33 @@ public sealed class ModuleTests
     }
 
     [Fact]
-    public async Task ModuleUrlsRequireHttpsEvenOnLoopback()
+    public async Task ModuleUrlsRequireHttpsBaseSiteOnly()
     {
+        Assert.Equal("https://example.test/auth/remote-login", ModuleAdminService.ResolveRemoteLoginUrl("https://example.test"));
+        Assert.Equal("https://example.test/auth/remote-login", ModuleAdminService.ResolveRemoteLoginUrl("https://example.test/"));
+
         var admin = new ModuleAdminService(new TecNMDbContext(new DbContextOptions<TecNMDbContext>()));
-        foreach (var url in new[] { "http://localhost:3000/receive", "http://127.0.0.1:8080/receive", "http://example.test/receive" })
+        foreach (var url in new[]
+        {
+            "http://localhost:3000",
+            "http://127.0.0.1:8080",
+            "http://example.test",
+            "https://example.test/custom",
+            "https://example.test/receive",
+            "https://example.test?foo=bar",
+            "https://example.test/?",
+            "https://example.test#frag",
+            "https://user@example.test"
+        })
         {
             var createEx = await Assert.ThrowsAsync<ModuleAccessException>(() => admin.CreateAsync(new("Modulo", url, true), default));
             Assert.Equal(400, createEx.StatusCode);
 
             var updateEx = await Assert.ThrowsAsync<ModuleAccessException>(() => admin.UpdateAsync(Guid.NewGuid(), new("Modulo", url, true), default));
             Assert.Equal(400, updateEx.StatusCode);
+
+            var resolveEx = Assert.Throws<ModuleAccessException>(() => ModuleAdminService.ResolveRemoteLoginUrl(url));
+            Assert.Equal(400, resolveEx.StatusCode);
         }
     }
 
@@ -69,25 +88,59 @@ public sealed class ModuleTests
         var user = new User { Id = Guid.NewGuid(), UserTypeId = Guid.Parse("00000000-0000-4000-8000-000000000004"), FirstNames = "Prueba", PaternalLastName = "Módulo", GoogleEmail = $"{Guid.NewGuid():N}@itsmva.edu.mx" };
         db.Add(user); await db.SaveChangesAsync();
         var admin = new ModuleAdminService(db);
-        var module = await admin.CreateAsync(new("Prueba", "https://example.test/receive", true), default);
+        var module = await admin.CreateAsync(new("Prueba", "https://example.test/", true), default);
+        Assert.Equal("https://example.test", module.Module.EntryUrl);
+        Assert.False(module.Module.AdminOnly);
+        var adminOnlyModule = await admin.CreateAsync(new("Solo Admin", "https://admin.example.test", true, AdminOnly: true), default);
+        Assert.True(adminOnlyModule.Module.AdminOnly);
+        var catalog = await admin.ListAsync(default);
+        Assert.False(catalog.Single(m => m.Id == module.Module.Id).AdminOnly);
+        Assert.True(catalog.Single(m => m.Id == adminOnlyModule.Module.Id).AdminOnly);
+
         var exchange = new ModuleExchangeService(db);
-        Assert.Empty(await exchange.ListAsync(user.Id, default));
+        var initialVisible = await exchange.ListAsync(user.Id, default);
+        Assert.Contains(initialVisible, m => m.Id == module.Module.Id);
+        Assert.DoesNotContain(initialVisible, m => m.Id == adminOnlyModule.Module.Id);
+        Assert.Equal(403, (await Assert.ThrowsAsync<ModuleAccessException>(() => exchange.LaunchAsync(user.Id, adminOnlyModule.Module.Id, default))).StatusCode);
+
+        // Opt-out: enabling a user with no prior row is a no-op; disabling without a prior row inserts an exclusion.
+        Assert.Equal(new BatchResult(0, 0, 1), await admin.SetAssignmentAsync(user.Id, module.Module.Id, true, default));
+        Assert.Equal(new BatchResult(1, 0, 0), await admin.BulkAsync(module.Module.Id, new("selected", [user.Id, user.Id], false), default));
+        Assert.DoesNotContain(await exchange.ListAsync(user.Id, default), m => m.Id == module.Module.Id);
         Assert.Equal(403, (await Assert.ThrowsAsync<ModuleAccessException>(() => exchange.LaunchAsync(user.Id, module.Module.Id, default))).StatusCode);
-        Assert.Equal(new BatchResult(1,0,0), await admin.BulkAsync(module.Module.Id, new("selected", [user.Id,user.Id], true), default));
-        Assert.Equal(new BatchResult(0,0,1), await admin.SetAssignmentAsync(user.Id,module.Module.Id,true,default));
-        Assert.Equal(400, (await Assert.ThrowsAsync<ModuleAccessException>(() => admin.BulkAsync(module.Module.Id, new("selected", [user.Id,Guid.NewGuid()], false), default))).StatusCode);
-        Assert.Single(await exchange.ListAsync(user.Id, default));
-        await admin.BulkAsync(module.Module.Id, new("all", null, true), default);
+        Assert.Equal(400, (await Assert.ThrowsAsync<ModuleAccessException>(() => admin.BulkAsync(module.Module.Id, new("selected", [user.Id, Guid.NewGuid()], false), default))).StatusCode);
+
+        Assert.Equal(new BatchResult(0, 1, 0), await admin.SetAssignmentAsync(user.Id, module.Module.Id, true, default));
+        Assert.Equal(new BatchResult(0, 0, 1), await admin.SetAssignmentAsync(user.Id, module.Module.Id, true, default));
+        Assert.Contains(await exchange.ListAsync(user.Id, default), m => m.Id == module.Module.Id);
+
         var later = new User { Id = Guid.NewGuid(), UserTypeId = user.UserTypeId, FirstNames = "Nueva", PaternalLastName = "Persona", GoogleEmail = $"{Guid.NewGuid():N}@itsmva.edu.mx" };
         db.Add(later); await db.SaveChangesAsync();
-        Assert.Empty(await exchange.ListAsync(later.Id, default));
+        var laterVisible = await exchange.ListAsync(later.Id, default);
+        Assert.Contains(laterVisible, m => m.Id == module.Module.Id);
+        Assert.DoesNotContain(laterVisible, m => m.Id == adminOnlyModule.Module.Id);
+        await admin.SetAssignmentAsync(later.Id, module.Module.Id, false, default);
+        Assert.DoesNotContain(await exchange.ListAsync(later.Id, default), m => m.Id == module.Module.Id);
+
         var sessionId = Guid.NewGuid();
         var sessionExpiry = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeSeconds());
         async Task<string> Launch()
         {
-            var ticket = QueryHelpers.ParseQuery(new Uri(await exchange.LaunchAsync(user.Id,module.Module.Id,default)).Query)["ticket"].ToString();
-            Assert.Equal(400, (await Assert.ThrowsAsync<ModuleAccessException>(() => exchange.AuthorizeAsync(Guid.NewGuid(),sessionId,sessionExpiry,ticket,new string('a',32),default))).StatusCode);
-            return QueryHelpers.ParseQuery(new Uri(await exchange.AuthorizeAsync(user.Id,sessionId,sessionExpiry,ticket,new string('a',32),default)).Query)["code"].ToString();
+            var launchUrl = await exchange.LaunchAsync(user.Id, module.Module.Id, default);
+            var launchUri = new Uri(launchUrl);
+            Assert.Equal("https://example.test", launchUri.GetLeftPart(UriPartial.Authority));
+            Assert.Equal("/auth/remote-login", launchUri.AbsolutePath);
+            var ticket = QueryHelpers.ParseQuery(launchUri.Query)["ticket"].ToString();
+            Assert.False(string.IsNullOrEmpty(ticket));
+            var state = new string('a', 32);
+            Assert.Equal(400, (await Assert.ThrowsAsync<ModuleAccessException>(() => exchange.AuthorizeAsync(Guid.NewGuid(), sessionId, sessionExpiry, ticket, state, default))).StatusCode);
+            var authorizeUrl = await exchange.AuthorizeAsync(user.Id, sessionId, sessionExpiry, ticket, state, default);
+            var authorizeUri = new Uri(authorizeUrl);
+            Assert.Equal("https://example.test", authorizeUri.GetLeftPart(UriPartial.Authority));
+            Assert.Equal("/auth/remote-login", authorizeUri.AbsolutePath);
+            var authorizeQuery = QueryHelpers.ParseQuery(authorizeUri.Query);
+            Assert.Equal(state, authorizeQuery["state"].ToString());
+            return authorizeQuery["code"].ToString();
         }
         var code = await Launch();
         Assert.Equal(401, (await Assert.ThrowsAsync<ModuleAccessException>(() => exchange.ExchangeAsync(module.Module.Id,"invalid",code,default))).StatusCode);
@@ -122,5 +175,52 @@ public sealed class ModuleTests
         var key = await admin.RotateAsync(module.Module.Id,default);
         Assert.Equal(401, (await Assert.ThrowsAsync<ModuleAccessException>(() => exchange.ExchangeAsync(module.Module.Id,module.ApiKey,code,default))).StatusCode);
         Assert.Equal(400, (await Assert.ThrowsAsync<ModuleAccessException>(() => exchange.ExchangeAsync(module.Module.Id,key,code,default))).StatusCode);
+    }
+
+    [Fact]
+    public async Task NonHttpsModulesShowDebugWarningOnlyInDevelopment()
+    {
+        await using var db = Database();
+        var user = new User { Id = Guid.NewGuid(), UserTypeId = Guid.Parse("00000000-0000-4000-8000-000000000004"), FirstNames = "Debug", PaternalLastName = "Prueba", GoogleEmail = $"{Guid.NewGuid():N}@itsmva.edu.mx" };
+        var httpModule = new ExternalModule { Id = Guid.NewGuid(), Name = $"HttpPendiente-{Guid.NewGuid():N}", EntryUrl = "http://10.12.13.141:6030", IsActive = true, ApiKeyHash = ModuleAdminService.Hash(ModuleAdminService.NewSecret()) };
+        var httpsModule = new ExternalModule { Id = Guid.NewGuid(), Name = $"HttpsOk-{Guid.NewGuid():N}", EntryUrl = "https://example.test", IsActive = true, ApiKeyHash = ModuleAdminService.Hash(ModuleAdminService.NewSecret()) };
+        db.AddRange(user, httpModule, httpsModule);
+        await db.SaveChangesAsync();
+
+        try
+        {
+            var devEnv = new TestHostEnvironment(Environments.Development);
+            var prodEnv = new TestHostEnvironment(Environments.Production);
+            var webJson = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+
+            var devAdmin = await new ModuleAdminService(db, devEnv).ListAsync(default);
+            var devExchange = await new ModuleExchangeService(db, devEnv).ListAsync(user.Id, default);
+            var httpDev = Assert.Single(devAdmin, m => m.Id == httpModule.Id);
+            Assert.Contains("HTTPS", httpDev.DebugWarning);
+            Assert.Contains("certificado", httpDev.DebugWarning);
+            Assert.Equal(httpDev.DebugWarning, Assert.Single(devExchange, m => m.Id == httpModule.Id).DebugWarning);
+            Assert.Null(Assert.Single(devAdmin, m => m.Id == httpsModule.Id).DebugWarning);
+            Assert.Contains("\"debugWarning\":", JsonSerializer.Serialize(httpDev, webJson));
+
+            var prodAdmin = await new ModuleAdminService(db, prodEnv).ListAsync(default);
+            var prodExchange = await new ModuleExchangeService(db, prodEnv).ListAsync(user.Id, default);
+            var httpProd = Assert.Single(prodAdmin, m => m.Id == httpModule.Id);
+            Assert.Null(httpProd.DebugWarning);
+            Assert.Null(Assert.Single(prodExchange, m => m.Id == httpModule.Id).DebugWarning);
+            Assert.DoesNotContain("debugWarning", JsonSerializer.Serialize(httpProd, webJson));
+        }
+        finally
+        {
+            db.RemoveRange(httpModule, httpsModule, user);
+            await db.SaveChangesAsync();
+        }
+    }
+
+    private sealed class TestHostEnvironment(string environmentName) : IHostEnvironment
+    {
+        public string EnvironmentName { get; set; } = environmentName;
+        public string ApplicationName { get; set; } = "TecNM.Api.Tests";
+        public string ContentRootPath { get; set; } = AppContext.BaseDirectory;
+        public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
     }
 }

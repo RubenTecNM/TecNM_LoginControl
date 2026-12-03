@@ -15,12 +15,12 @@
 #
 # Descripción de campos:
 #   1. name                (obligatorio, máx. 150 chars): Nombre del módulo.
-#   2. entry_url           (obligatorio, http/https): URL de entrada del módulo.
+#   2. entry_url           (obligatorio, https:// estricto): URL base HTTPS del sitio (solo origen, sin path distinto de '/', sin query, sin fragmento ni userinfo; LoginControl resuelve /auth/remote-login).
 #   3. is_active           (obligatorio, true|false): Indica si el módulo está activo.
 #   4. api_key             (obligatorio en INSERT, opcional en UPDATE): Clave en texto plano.
 #   5. id_opcional         (opcional, UUID): UUID fijo del módulo.
 #   6. admin_only_opcional (opcional, true|false, default false): Si es true, solo admin/superadmin.
 #
 # Ejemplos:
-#   TecNM_Incomes | http://10.12.13.141:6030 | true | tecnm_incomes_live_key_... | | false
-#   PanelAdmin    | http://10.12.13.141:6099 | true | clave_admin | | true
+#   TecNM_Incomes | https://incomes.monclova.tecnm.mx | true | tecnm_incomes_live_key_... | | false
+#   PanelAdmin    | https://admin.monclova.tecnm.mx:8443 | true | clave_admin | | true

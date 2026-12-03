@@ -68,6 +68,36 @@ while IFS= read -r raw_line || [[ -n "$raw_line" ]]; do
     continue
   fi
 
+  if ! normalized_url="$(python3 - "$entry_url" <<'PYEOF'
+import sys
+from urllib.parse import urlsplit
+
+raw = sys.argv[1]
+if any(c.isspace() for c in raw) or '?' in raw or '#' in raw:
+    sys.exit(1)
+p = urlsplit(raw)
+if p.scheme != 'https' or not p.netloc or not p.hostname:
+    sys.exit(1)
+if p.username is not None or p.password is not None or '@' in p.netloc:
+    sys.exit(1)
+if p.path not in ('', '/') or p.query or p.fragment:
+    sys.exit(1)
+try:
+    port = p.port
+except ValueError:
+    sys.exit(1)
+host_part = f"[{p.hostname}]" if ':' in p.hostname else p.hostname
+expected_netloc = f"{host_part}:{port}" if port is not None else host_part
+if p.netloc.lower() != expected_netloc.lower():
+    sys.exit(1)
+print(f"https://{p.netloc}")
+PYEOF
+  )"; then
+    echo "Línea $LINE_NUM ignorada (entry_url debe ser URL HTTPS de sitio base sin path, query ni fragmento): $raw_line" >&2
+    continue
+  fi
+  entry_url="$normalized_url"
+
   key_hash_hex=""
   if [[ -n "$api_key" ]]; then
     key_hash_hex="$(printf '%s' "$api_key" | sha256sum | awk '{print $1}')"
