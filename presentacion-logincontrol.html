@@ -1,0 +1,2475 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TecNM_LoginControl — Presentación del Proyecto</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;700&family=Outfit:wght@700;800;900&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+  <style>
+    :root {
+      --ground: #F7F5F0;
+      --ink: #111827;
+      --slate: #4B5563;
+      --cobalt: #1D4ED8;
+      --cobalt-dark: #1E3A8A;
+      --cobalt-soft: #EFF6FF;
+      --cobalt-mid: #DBEAFE;
+      --emerald: #047857;
+      --mint: #059669;
+      --mint-soft: #ECFDF5;
+      --amber: #F59E0B;
+      --amber-bright: #FBBF24;
+      --amber-soft: #FEF3C7;
+      --amber-dark: #B45309;
+      --coral: #DC2626;
+      --coral-soft: #FEE2E2;
+      --coral-dark: #991B1B;
+      --font-display: 'Outfit', system-ui, -apple-system, sans-serif;
+      --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+      --font-body: 'Roboto', system-ui, -apple-system, sans-serif;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--ground);
+      background-image:
+        linear-gradient(to right, rgba(17, 24, 39, 0.055) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(17, 24, 39, 0.055) 1px, transparent 1px),
+        linear-gradient(to right, rgba(29, 78, 216, 0.08) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(29, 78, 216, 0.08) 1px, transparent 1px);
+      background-size: 36px 36px, 36px 36px, 180px 180px, 180px 180px;
+      font-family: var(--font-body);
+      color: var(--ink);
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #viewport {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    #stage {
+      position: relative;
+      width: 1600px;
+      height: 900px;
+      transform-origin: center center;
+      flex-shrink: 0;
+    }
+
+    /* Margin ruler ticks from reference */
+    #bg-margin-ticks {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* Top bar */
+    #top-bar {
+      position: absolute;
+      top: 22px;
+      left: 44px;
+      right: 44px;
+      height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 50;
+    }
+
+    .brand-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--ink);
+      color: #F8FAFC;
+      padding: 8px 16px;
+      border-radius: 10px;
+      border: 2.5px solid var(--ink);
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      box-shadow: 5px 5px 0 var(--amber);
+    }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--amber-bright);
+      display: inline-block;
+    }
+
+    .act-nav {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .act-pill {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      padding: 7px 14px;
+      border-radius: 9px;
+      border: 2.5px solid var(--ink);
+      background: #FFFFFF;
+      color: var(--ink);
+      cursor: pointer;
+      transition: transform 0.14s ease, background 0.18s ease, box-shadow 0.18s ease;
+      box-shadow: 3px 3px 0 rgba(17, 24, 39, 0.25);
+    }
+
+    .act-pill:hover {
+      transform: translate(-1px, -1px);
+      box-shadow: 4px 4px 0 var(--ink);
+    }
+
+    .act-pill.active {
+      background: var(--cobalt);
+      color: #FFFFFF;
+      border-color: var(--ink);
+      box-shadow: 4px 4px 0 var(--ink);
+    }
+
+    /* Scenes container */
+    .act-scene {
+      position: absolute;
+      top: 86px;
+      left: 44px;
+      right: 44px;
+      bottom: 84px;
+      display: none;
+      opacity: 0;
+      z-index: 10;
+    }
+
+    .act-scene.active {
+      display: block;
+    }
+
+    /* Bottom HUD */
+    #hud {
+      position: absolute;
+      bottom: 20px;
+      left: 44px;
+      right: 44px;
+      height: 52px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 60;
+    }
+
+    .hud-progress-wrap {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background: #FFFFFF;
+      border: 2.5px solid var(--ink);
+      border-radius: 12px;
+      padding: 8px 16px;
+      box-shadow: 5px 5px 0 var(--ink);
+      min-width: 540px;
+    }
+
+    .hud-step-badge {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 700;
+      background: var(--ink);
+      color: var(--amber-bright);
+      padding: 4px 10px;
+      border-radius: 6px;
+      flex-shrink: 0;
+    }
+
+    .hud-step-title {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      flex: 1;
+    }
+
+    .hud-bar-track {
+      width: 120px;
+      height: 10px;
+      background: #E5E7EB;
+      border: 2px solid var(--ink);
+      border-radius: 999px;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .hud-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--cobalt);
+      transition: width 0.28s ease;
+    }
+
+    .hud-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .hud-btn {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 700;
+      padding: 9px 18px;
+      border-radius: 10px;
+      border: 2.5px solid var(--ink);
+      background: #FFFFFF;
+      color: var(--ink);
+      cursor: pointer;
+      box-shadow: 4px 4px 0 var(--ink);
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hud-btn:hover:not(:disabled) {
+      transform: translate(-1px, -1px);
+      box-shadow: 5px 5px 0 var(--ink);
+    }
+
+    .hud-btn:active:not(:disabled) {
+      transform: translate(2px, 2px);
+      box-shadow: 2px 2px 0 var(--ink);
+    }
+
+    .hud-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .hud-btn-primary {
+      background: var(--amber);
+      color: var(--ink);
+    }
+
+    .hud-hint {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--slate);
+      margin-right: 6px;
+    }
+
+    /* Shared Neo-Brutalist Drafting Components */
+    .card {
+      background: #FFFFFF;
+      border: 3px solid var(--ink);
+      border-radius: 18px;
+      padding: 24px 26px;
+      box-shadow: 9px 9px 0 var(--ink);
+    }
+
+    .card-dark {
+      background: var(--ink);
+      color: #F8FAFC;
+      border: 3px solid var(--ink);
+      border-radius: 20px;
+      padding: 28px 32px;
+      box-shadow: 12px 12px 0 var(--cobalt);
+    }
+
+    .card-cobalt {
+      background: var(--cobalt-soft);
+      border: 3px solid var(--cobalt);
+      border-radius: 18px;
+      padding: 22px 26px;
+      box-shadow: 8px 8px 0 var(--cobalt);
+    }
+
+    .card-emerald {
+      background: var(--mint-soft);
+      border: 3px solid var(--mint);
+      border-radius: 18px;
+      padding: 22px 26px;
+      box-shadow: 8px 8px 0 var(--mint);
+    }
+
+    .card-amber {
+      background: var(--amber-soft);
+      border: 3px solid var(--amber-dark);
+      border-radius: 18px;
+      padding: 22px 26px;
+      box-shadow: 8px 8px 0 var(--ink);
+    }
+
+    .card-coral {
+      background: var(--coral-soft);
+      border: 3px solid var(--coral);
+      border-radius: 18px;
+      padding: 22px 26px;
+      box-shadow: 8px 8px 0 var(--coral);
+    }
+
+    .mono-tag {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      padding: 5px 12px;
+      border-radius: 7px;
+      border: 2px solid var(--ink);
+      text-transform: uppercase;
+    }
+
+    .hl-amber {
+      background: var(--amber);
+      color: var(--ink);
+      padding: 2px 10px;
+      border-radius: 6px;
+      display: inline-block;
+    }
+
+    .hl-cobalt {
+      background: var(--cobalt);
+      color: #FFFFFF;
+      padding: 2px 10px;
+      border-radius: 6px;
+      display: inline-block;
+    }
+
+    .phase-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 14px;
+      margin-bottom: 20px;
+      border-bottom: 3px solid var(--ink);
+    }
+
+    .phase-header-title {
+      font-family: var(--font-mono);
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--cobalt);
+      letter-spacing: 0.03em;
+    }
+
+    .phase-header-badge {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 700;
+      background: var(--cobalt-mid);
+      color: var(--cobalt-dark);
+      border: 2px solid var(--cobalt);
+      border-radius: 8px;
+      padding: 5px 14px;
+    }
+
+    /* =====================================================================
+       ACT 1: SÍNTESIS Y PROPÓSITO
+       ===================================================================== */
+    #act1-layout {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 22px;
+    }
+
+    #a1-hero {
+      padding: 40px 46px;
+      transition: padding 0.35s ease;
+    }
+
+    .a1-hero-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+
+    .a1-eyebrow {
+      font-family: var(--font-mono);
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--amber-bright);
+      letter-spacing: 0.06em;
+    }
+
+    .a1-campus-pill {
+      background: #F8FAFC;
+      color: var(--ink);
+      border: 2.5px solid var(--amber);
+      border-radius: 10px;
+      padding: 6px 16px;
+      font-family: var(--font-mono);
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .a1-title {
+      font-family: var(--font-display);
+      font-size: 82px;
+      font-weight: 900;
+      line-height: 0.98;
+      letter-spacing: -0.035em;
+      color: #F8FAFC;
+    }
+
+    .a1-subtitle {
+      margin-top: 18px;
+      font-size: 27px;
+      font-weight: 500;
+      line-height: 1.35;
+      color: #E2E8F0;
+      max-width: 1060px;
+    }
+
+    .a1-author-bar {
+      margin-top: 28px;
+      padding-top: 20px;
+      border-top: 2px solid rgba(248, 250, 252, 0.18);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+
+    .a1-author {
+      font-family: var(--font-mono);
+      font-size: 17px;
+      font-weight: 700;
+      color: #F8FAFC;
+    }
+
+    .a1-author span {
+      color: var(--amber-bright);
+    }
+
+    .a1-career {
+      font-family: var(--font-mono);
+      font-size: 15px;
+      font-weight: 700;
+      background: rgba(29, 78, 216, 0.35);
+      border: 2px solid #60A5FA;
+      color: #DBEAFE;
+      padding: 6px 14px;
+      border-radius: 8px;
+    }
+
+    #a1-compare {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      display: none;
+    }
+
+    .a1-cmp-title {
+      font-family: var(--font-display);
+      font-size: 30px;
+      font-weight: 900;
+      margin-top: 10px;
+      letter-spacing: -0.02em;
+    }
+
+    .a1-cmp-text {
+      margin-top: 10px;
+      font-size: 19px;
+      line-height: 1.45;
+      color: var(--ink);
+      font-weight: 500;
+    }
+
+    #a1-pillars {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 22px;
+      display: none;
+    }
+
+    .pillar-num {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--cobalt);
+    }
+
+    .pillar-title {
+      font-family: var(--font-display);
+      font-size: 27px;
+      font-weight: 900;
+      margin-top: 6px;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+
+    .pillar-desc {
+      margin-top: 8px;
+      font-size: 17px;
+      line-height: 1.45;
+      color: #374151;
+      font-weight: 500;
+    }
+
+    /* =====================================================================
+       ACT 2: MAPA INTERACTIVO PASO A PASO (FLUJO COMPLETO)
+       ===================================================================== */
+    #act2-shell {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      background: rgba(255, 255, 255, 0.72);
+      border: 3px solid var(--ink);
+      border-radius: 22px;
+      box-shadow: 12px 12px 0 var(--cobalt);
+      overflow: hidden;
+    }
+
+    #act2-topbar {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 54px;
+      background: #FFFFFF;
+      border-bottom: 3px solid var(--ink);
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 30;
+    }
+
+    #a2-phase-label {
+      font-family: var(--font-mono);
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--cobalt);
+    }
+
+    #a2-substep-dots {
+      display: flex;
+      gap: 7px;
+      align-items: center;
+    }
+
+    .subdot {
+      width: 24px;
+      height: 10px;
+      border-radius: 999px;
+      border: 2px solid var(--ink);
+      background: #E5E7EB;
+      transition: background 0.2s ease, width 0.2s ease;
+    }
+
+    .subdot.done {
+      background: var(--mint);
+    }
+
+    .subdot.current {
+      background: var(--amber);
+      width: 38px;
+    }
+
+    /* Spatial Map Canvas */
+    #a2-canvas {
+      position: absolute;
+      top: 54px;
+      left: 0;
+      right: 0;
+      bottom: 92px;
+    }
+
+    #a2-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    /* Floating Actor Nodes */
+    .actor-node {
+      position: absolute;
+      background: #FFFFFF;
+      border: 3px solid var(--ink);
+      border-radius: 16px;
+      padding: 15px 18px;
+      box-shadow: 7px 7px 0 var(--ink);
+      z-index: 20;
+      transition: opacity 0.28s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+    }
+
+    .actor-node.dimmed {
+      opacity: 0.42;
+    }
+
+    .actor-node.active-cobalt {
+      border-color: var(--cobalt);
+      box-shadow: 9px 9px 0 var(--cobalt);
+      opacity: 1;
+    }
+
+    .actor-node.active-emerald {
+      border-color: var(--mint);
+      box-shadow: 9px 9px 0 var(--mint);
+      opacity: 1;
+    }
+
+    .actor-node.active-amber {
+      border-color: var(--amber-dark);
+      box-shadow: 9px 9px 0 var(--amber);
+      opacity: 1;
+    }
+
+    .actor-node.active-dark {
+      background: var(--ink);
+      color: #F8FAFC;
+      border-color: var(--amber);
+      box-shadow: 9px 9px 0 var(--amber);
+      opacity: 1;
+    }
+
+    .actor-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .actor-tag {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 2px solid var(--ink);
+      background: #F3F4F6;
+      color: var(--ink);
+    }
+
+    .actor-title {
+      font-family: var(--font-display);
+      font-size: 22px;
+      font-weight: 900;
+      margin-top: 6px;
+      letter-spacing: -0.02em;
+    }
+
+    .actor-sub {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--slate);
+      margin-top: 3px;
+    }
+
+    .actor-state-box {
+      margin-top: 10px;
+      padding: 8px 10px;
+      border-radius: 9px;
+      border: 2px dashed rgba(17, 24, 39, 0.3);
+      background: #F8FAFC;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      line-height: 1.4;
+      color: var(--ink);
+      min-height: 44px;
+    }
+
+    .cookie-chip {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-size: 11px;
+      font-weight: 700;
+      margin-top: 3px;
+      margin-right: 4px;
+      border: 1.5px solid var(--ink);
+    }
+
+    .chip-cobalt { background: var(--cobalt-mid); color: var(--cobalt-dark); }
+    .chip-amber  { background: var(--amber-soft); color: var(--amber-dark); }
+    .chip-mint   { background: var(--mint-soft); color: var(--emerald); }
+    .chip-coral  { background: var(--coral-soft); color: var(--coral-dark); }
+
+    /* Node Positions inside 1506 x 584 canvas */
+    #node-browser  { left: 28px;  top: 54px;  width: 304px; }
+    #node-provider { left: 28px;  top: 396px; width: 304px; }
+    #node-login    { left: 588px; top: 54px;  width: 330px; }
+    #node-module   { left: 1174px; top: 54px; width: 304px; }
+
+    /* Floating Payload Card in Center-Bottom / Contextual */
+    #a2-payload-zone {
+      position: absolute;
+      left: 386px;
+      top: 254px;
+      width: 734px;
+      min-height: 296px;
+      z-index: 25;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      pointer-events: none;
+    }
+
+    .payload-card {
+      width: 100%;
+      background: #FFFFFF;
+      border: 3px solid var(--ink);
+      border-radius: 16px;
+      padding: 18px 22px;
+      box-shadow: 9px 9px 0 var(--amber);
+      pointer-events: auto;
+    }
+
+    .payload-card.dark-payload {
+      background: var(--ink);
+      color: #F8FAFC;
+      border-color: var(--ink);
+      box-shadow: 9px 9px 0 var(--cobalt);
+    }
+
+    .payload-card.emerald-payload {
+      background: var(--mint-soft);
+      border-color: var(--mint);
+      box-shadow: 9px 9px 0 var(--mint);
+    }
+
+    .payload-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      gap: 12px;
+    }
+
+    .payload-route {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 7px;
+      background: var(--ink);
+      color: var(--amber-bright);
+    }
+
+    .dark-payload .payload-route {
+      background: var(--amber);
+      color: var(--ink);
+    }
+
+    .payload-badge {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 7px;
+      border: 2px solid var(--ink);
+      background: var(--amber-soft);
+      color: var(--amber-dark);
+    }
+
+    .payload-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    .payload-grid.cols-3 {
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    .payload-kv {
+      background: #F8FAFC;
+      border: 2px solid var(--ink);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    .dark-payload .payload-kv {
+      background: #1F2937;
+      border-color: #374151;
+    }
+
+    .kv-k {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--cobalt);
+      text-transform: uppercase;
+    }
+
+    .dark-payload .kv-k {
+      color: var(--amber-bright);
+    }
+
+    .kv-v {
+      font-family: var(--font-mono);
+      font-size: 13.5px;
+      font-weight: 700;
+      margin-top: 3px;
+      color: var(--ink);
+      word-break: break-all;
+    }
+
+    .dark-payload .kv-v {
+      color: #F8FAFC;
+    }
+
+    .kv-note {
+      font-size: 12.5px;
+      margin-top: 3px;
+      color: var(--slate);
+      font-weight: 500;
+    }
+
+    .dark-payload .kv-note {
+      color: #CBD5E1;
+    }
+
+    .payload-code {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      line-height: 1.5;
+      background: #0F172A;
+      color: #E2E8F0;
+      border: 2px solid #334155;
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-top: 8px;
+      white-space: pre;
+      overflow: hidden;
+    }
+
+    .code-k { color: #93C5FD; }
+    .code-v { color: #FDE68A; }
+    .code-g { color: #6EE7B7; }
+    .code-r { color: #FCA5A5; }
+
+    /* Bottom Narrative Strip in Act 2 */
+    #a2-narrative {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 92px;
+      background: var(--ink);
+      color: #F8FAFC;
+      border-top: 3px solid var(--ink);
+      padding: 0 28px;
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      z-index: 30;
+    }
+
+    #a2-step-pill {
+      font-family: var(--font-mono);
+      font-size: 15px;
+      font-weight: 700;
+      background: var(--amber);
+      color: var(--ink);
+      padding: 8px 14px;
+      border-radius: 9px;
+      flex-shrink: 0;
+    }
+
+    #a2-step-text {
+      font-size: 20px;
+      font-weight: 500;
+      line-height: 1.32;
+      color: #F8FAFC;
+    }
+
+    #a2-step-text strong {
+      color: var(--amber-bright);
+    }
+
+    /* =====================================================================
+       ACT 3: DOCKER Y CONTROL.SH
+       ===================================================================== */
+    #act3-wrap {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .a3-stage-view {
+      display: none;
+      flex: 1;
+    }
+
+    .a3-stage-view.visible {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 22px;
+    }
+
+    .docker-arch-grid {
+      display: grid;
+      grid-template-columns: 1fr 70px 1fr 70px 1fr;
+      align-items: center;
+      gap: 0;
+    }
+
+    .arch-arrow {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--cobalt);
+      gap: 4px;
+    }
+
+    .docker-box-title {
+      font-family: var(--font-display);
+      font-size: 30px;
+      font-weight: 900;
+      margin-top: 10px;
+      letter-spacing: -0.02em;
+    }
+
+    .docker-box-list {
+      list-style: none;
+      margin-top: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      font-size: 17px;
+      font-weight: 500;
+    }
+
+    .docker-box-list li {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .docker-box-list code {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 700;
+      background: rgba(17, 24, 39, 0.08);
+      padding: 2px 7px;
+      border-radius: 5px;
+    }
+
+    .terminal-card {
+      background: #0F172A;
+      color: #F8FAFC;
+      border: 3px solid var(--ink);
+      border-radius: 18px;
+      box-shadow: 10px 10px 0 var(--amber);
+      overflow: hidden;
+    }
+
+    .terminal-bar {
+      background: #1E293B;
+      padding: 10px 16px;
+      border-bottom: 2px solid #334155;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      color: #94A3B8;
+    }
+
+    .term-dots {
+      display: flex;
+      gap: 7px;
+    }
+
+    .term-dots span {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .terminal-body {
+      padding: 20px 24px;
+      font-family: var(--font-mono);
+      font-size: 14.5px;
+      line-height: 1.65;
+      white-space: pre;
+    }
+
+    .t-hl { color: #FBBF24; font-weight: 700; }
+    .t-ok { color: #34D399; font-weight: 700; }
+    .t-cy { color: #60A5FA; font-weight: 700; }
+    .t-dim { color: #94A3B8; }
+
+    /* =====================================================================
+       ACT 4: MARCO LEGISLATIVO Y LICENCIA
+       ===================================================================== */
+    #act4-wrap {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .a4-view {
+      display: none;
+      flex: 1;
+    }
+
+    .a4-view.visible {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 22px;
+    }
+
+    .sec-grid-2x2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 22px;
+    }
+
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 12px;
+      font-size: 16px;
+    }
+
+    .data-table th {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      text-align: left;
+      padding: 9px 12px;
+      background: var(--ink);
+      color: var(--amber-bright);
+      border: 2px solid var(--ink);
+    }
+
+    .data-table td {
+      padding: 9px 12px;
+      border: 2px solid var(--ink);
+      background: #FFFFFF;
+      font-weight: 500;
+    }
+
+    .data-table code {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--cobalt-dark);
+    }
+  </style>
+</head>
+<body>
+  <div id="viewport">
+    <div id="stage">
+      <!-- Architectural Margin Ticks -->
+      <svg id="bg-margin-ticks" width="1600" height="900" viewBox="0 0 1600 900">
+        <line x1="20" y1="86" x2="20" y2="816" stroke="rgba(17,24,39,0.14)" stroke-width="2" />
+        <line x1="12" y1="86" x2="28" y2="86" stroke="rgba(17,24,39,0.28)" stroke-width="2" />
+        <line x1="12" y1="451" x2="28" y2="451" stroke="rgba(17,24,39,0.28)" stroke-width="2" />
+        <line x1="12" y1="816" x2="28" y2="816" stroke="rgba(17,24,39,0.28)" stroke-width="2" />
+        <line x1="1580" y1="86" x2="1580" y2="816" stroke="rgba(17,24,39,0.14)" stroke-width="2" />
+        <line x1="1572" y1="86" x2="1588" y2="86" stroke="rgba(17,24,39,0.28)" stroke-width="2" />
+        <line x1="1572" y1="451" x2="1588" y2="451" stroke="rgba(17,24,39,0.28)" stroke-width="2" />
+        <line x1="1572" y1="816" x2="1588" y2="816" stroke="rgba(17,24,39,0.28)" stroke-width="2" />
+      </svg>
+
+      <!-- Top Navigation Bar -->
+      <header id="top-bar">
+        <div class="brand-kicker">
+          <span class="brand-dot"></span>
+          <span>TECNM_LOGINCONTROL // ARQUITECTURA Y FLUJO</span>
+        </div>
+        <nav class="act-nav" aria-label="Secciones">
+          <button class="act-pill active" data-jump-act="1">1 · PROPÓSITO</button>
+          <button class="act-pill" data-jump-act="2">2 · FLUJO DE ACCESO</button>
+          <button class="act-pill" data-jump-act="3">3 · DOCKER Y CONTROL.SH</button>
+          <button class="act-pill" data-jump-act="4">4 · LEGISLACIÓN Y MIT</button>
+        </nav>
+      </header>
+
+      <!-- ===============================================================
+           ACT 1: SÍNTESIS Y PROPÓSITO (Pasos 1 - 3)
+           =============================================================== -->
+      <section id="act-1" class="act-scene active">
+        <div id="act1-layout">
+          <div id="a1-hero" class="card-dark">
+            <div class="a1-hero-top">
+              <span class="a1-eyebrow">PRESENTACIÓN DEL PROYECTO</span>
+              <span class="a1-campus-pill">TecNM Campus Monclova</span>
+            </div>
+            <h1 class="a1-title">TecNM_LoginControl</h1>
+            <p class="a1-subtitle">
+              Portal central de <span class="hl-amber">inicio de sesión institucional</span> y control de acceso hacia los módulos web del campus.
+            </p>
+            <div class="a1-author-bar">
+              <div class="a1-author">Expositor: <span>Angel Fabian Zurita Garcia</span></div>
+              <div class="a1-career">Ingeniería Informática</div>
+            </div>
+          </div>
+
+          <div id="a1-compare">
+            <div id="a1-cmp-bad" class="card-coral">
+              <span class="mono-tag" style="background:#DC2626; color:#FFF; border-color:#991B1B;">SIN LOGINCONTROL</span>
+              <div class="a1-cmp-title" style="color:#991B1B;">Login duplicado en cada sistema</div>
+              <p class="a1-cmp-text">
+                Cada aplicación escolar tendría que programar su propia autenticación, pedir credenciales distintas y administrar cuentas y bajas por separado.
+              </p>
+            </div>
+            <div id="a1-cmp-good" class="card-emerald">
+              <span class="mono-tag" style="background:#059669; color:#FFF; border-color:#047857;">CON LOGINCONTROL</span>
+              <div class="a1-cmp-title" style="color:#047857;">Un solo acceso institucional</div>
+              <p class="a1-cmp-text">
+                El usuario inicia sesión únicamente aquí con su cuenta institucional. Los módulos externos reciben su identidad verificada sin pedir usuario ni contraseña.
+              </p>
+            </div>
+          </div>
+
+          <div id="a1-pillars">
+            <div id="a1-p1" class="card" style="box-shadow: 8px 8px 0 var(--cobalt);">
+              <div class="pillar-num">PILAR 01 // IDENTIDAD</div>
+              <div class="pillar-title">Cuentas Institucionales</div>
+              <p class="pillar-desc">
+                Autenticación federada con Google (<code>@itsmva.edu.mx</code>) y Microsoft (<code>@monclova.tecnm.mx</code>). Sin contraseñas locales.
+              </p>
+            </div>
+            <div id="a1-p2" class="card" style="box-shadow: 8px 8px 0 var(--amber);">
+              <div class="pillar-num" style="color:var(--amber-dark);">PILAR 02 // CATÁLOGO</div>
+              <div class="pillar-title">Tablero de Módulos</div>
+              <p class="pillar-desc">
+                Muestra únicamente las aplicaciones activas a las que cada usuario tiene permiso según su perfil y reglas de exclusión.
+              </p>
+            </div>
+            <div id="a1-p3" class="card" style="box-shadow: 8px 8px 0 var(--mint);">
+              <div class="pillar-num" style="color:var(--emerald);">PILAR 03 // CONTROL</div>
+              <div class="pillar-title">Sesión y Revocación</div>
+              <p class="pillar-desc">
+                Cada módulo crea su propia sesión tras un canje seguro, pero respeta el cierre de sesión o revocación de permisos desde LoginControl.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===============================================================
+           ACT 2: MAPA INTERACTIVO PASO A PASO (Pasos 4 - 14)
+           =============================================================== -->
+      <section id="act-2" class="act-scene">
+        <div id="act2-shell">
+          <div id="act2-topbar">
+            <span id="a2-phase-label">FLUJO DE INTEGRACIÓN // PASO 1 DE 11</span>
+            <div id="a2-substep-dots"></div>
+          </div>
+
+          <div id="a2-canvas">
+            <!-- Animated SVG Arrows Layer -->
+            <svg id="a2-svg" viewBox="0 0 1506 584" preserveAspectRatio="none">
+              <defs>
+                <marker id="arrow-cobalt" viewBox="0 0 12 12" refX="9" refY="6" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+                  <path d="M 1 1 L 11 6 L 1 11 z" fill="#1D4ED8" />
+                </marker>
+                <marker id="arrow-amber" viewBox="0 0 12 12" refX="9" refY="6" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+                  <path d="M 1 1 L 11 6 L 1 11 z" fill="#D97706" />
+                </marker>
+                <marker id="arrow-emerald" viewBox="0 0 12 12" refX="9" refY="6" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+                  <path d="M 1 1 L 11 6 L 1 11 z" fill="#059669" />
+                </marker>
+                <marker id="arrow-ink" viewBox="0 0 12 12" refX="9" refY="6" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+                  <path d="M 1 1 L 11 6 L 1 11 z" fill="#111827" />
+                </marker>
+                <marker id="arrow-coral" viewBox="0 0 12 12" refX="9" refY="6" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+                  <path d="M 1 1 L 11 6 L 1 11 z" fill="#DC2626" />
+                </marker>
+              </defs>
+
+              <!-- Faint structural guide lines between actors -->
+              <g stroke="rgba(17,24,39,0.10)" stroke-width="2" stroke-dasharray="6 6" fill="none">
+                <line x1="180" y1="234" x2="180" y2="394" />
+                <line x1="334" y1="142" x2="586" y2="142" />
+                <line x1="920" y1="142" x2="1172" y2="142" />
+                <path d="M 334 476 Q 475 476 586 202" />
+                <path d="M 280 54 Q 753 -6 1226 54" />
+              </g>
+
+              <!-- Active dynamic arrows group -->
+              <g id="a2-arrows-active"></g>
+            </svg>
+
+            <!-- Actor 1: Usuario / Navegador -->
+            <div id="node-browser" class="actor-node">
+              <div class="actor-head">
+                <span class="actor-tag" style="background:#FEF3C7; color:#B45309; border-color:#D97706;">CLIENTE</span>
+                <span style="font-family:var(--font-mono); font-size:11px; font-weight:700; color:var(--slate);">HTTPS</span>
+              </div>
+              <div class="actor-title">Usuario / Navegador</div>
+              <div class="actor-sub">Sigue redirecciones y guarda cookies</div>
+              <div id="state-browser" class="actor-state-box">Sin sesión activa</div>
+            </div>
+
+            <!-- Actor 2: Proveedor OIDC -->
+            <div id="node-provider" class="actor-node">
+              <div class="actor-head">
+                <span class="actor-tag" style="background:#F3F4F6;">OIDC + PKCE</span>
+                <span style="font-family:var(--font-mono); font-size:11px; font-weight:700; color:var(--slate);">EXTERNO</span>
+              </div>
+              <div class="actor-title">Google / Microsoft</div>
+              <div class="actor-sub">@itsmva.edu.mx · @monclova.tecnm.mx</div>
+              <div id="state-provider" class="actor-state-box">Valida identidad institucional</div>
+            </div>
+
+            <!-- Actor 3: LoginControl -->
+            <div id="node-login" class="actor-node">
+              <div class="actor-head">
+                <span class="actor-tag" style="background:#DBEAFE; color:#1E3A8A; border-color:#1D4ED8;">PORTAL CENTRAL</span>
+                <span style="font-family:var(--font-mono); font-size:11px; font-weight:700; color:var(--cobalt);">.NET + PG</span>
+              </div>
+              <div class="actor-title">LoginControl</div>
+              <div class="actor-sub">logintecmonclova.com</div>
+              <div id="state-login" class="actor-state-box">Esperando autenticación</div>
+            </div>
+
+            <!-- Actor 4: Módulo Externo -->
+            <div id="node-module" class="actor-node">
+              <div class="actor-head">
+                <span class="actor-tag" style="background:#ECFDF5; color:#047857; border-color:#059669;">APLICACIÓN</span>
+                <span style="font-family:var(--font-mono); font-size:11px; font-weight:700; color:var(--emerald);">HTTPS</span>
+              </div>
+              <div class="actor-title">Módulo Externo</div>
+              <div class="actor-sub">serviciosocialtecmonclova.com</div>
+              <div id="state-module" class="actor-state-box">Ruta fija: /auth/remote-login<br/>Tiene moduleId + apiKey</div>
+            </div>
+
+            <!-- Center Floating Payload Zone -->
+            <div id="a2-payload-zone"></div>
+          </div>
+
+          <div id="a2-narrative">
+            <span id="a2-step-pill">PASO 1 / 11</span>
+            <div id="a2-step-text"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===============================================================
+           ACT 3: DOCKER Y CONTROL.SH (Pasos 15 - 18)
+           =============================================================== -->
+      <section id="act-3" class="act-scene">
+        <div id="act3-wrap">
+          <div class="phase-header" style="margin-bottom: 0;">
+            <span class="phase-header-title">03 // DESPLIEGUE E INFRAESTRUCTURA</span>
+            <span id="a3-badge" class="phase-header-badge">ARQUITECTURA HÍBRIDA</span>
+          </div>
+
+          <!-- View 3.1: Arquitectura Docker + Host PG -->
+          <div id="a3-v1" class="a3-stage-view">
+            <div class="docker-arch-grid">
+              <div id="a3-c-front" class="card-emerald">
+                <span class="mono-tag" style="background:#059669; color:#FFF; border-color:#047857;">CONTENEDOR DOCKER 1</span>
+                <div class="docker-box-title" style="color:#047857;">Frontend</div>
+                <ul class="docker-box-list">
+                  <li>▸ Vue 3 compilado en Docker</li>
+                  <li>▸ Servido por <strong>Nginx</strong> en HTTPS</li>
+                  <li>▸ Puerto publicado: <code>:5173</code></li>
+                  <li>▸ Proxy inverso <code>/api</code> → Backend</li>
+                </ul>
+              </div>
+
+              <div class="arch-arrow">
+                <span>/api</span>
+                <svg width="56" height="24" viewBox="0 0 56 24">
+                  <line x1="4" y1="12" x2="46" y2="12" stroke="#1D4ED8" stroke-width="4" />
+                  <polygon points="44,5 55,12 44,19" fill="#1D4ED8" />
+                </svg>
+                <span>HTTPS</span>
+              </div>
+
+              <div id="a3-c-back" class="card-cobalt">
+                <span class="mono-tag" style="background:#1D4ED8; color:#FFF; border-color:#1E3A8A;">CONTENEDOR DOCKER 2</span>
+                <div class="docker-box-title" style="color:#1E3A8A;">Backend API</div>
+                <ul class="docker-box-list">
+                  <li>▸ <strong>.NET 10</strong> compilado en Docker</li>
+                  <li>▸ Publica HTTPS en <code>:7001</code></li>
+                  <li>▸ Configuración en <code>backend/.env</code></li>
+                  <li>▸ Resuelve al host vía <code>host.docker.internal</code></li>
+                </ul>
+              </div>
+
+              <div class="arch-arrow">
+                <span>SQL</span>
+                <svg width="56" height="24" viewBox="0 0 56 24">
+                  <line x1="4" y1="12" x2="46" y2="12" stroke="#D97706" stroke-width="4" />
+                  <polygon points="44,5 55,12 44,19" fill="#D97706" />
+                </svg>
+                <span>:5432</span>
+              </div>
+
+              <div id="a3-c-pg" class="card-amber">
+                <span class="mono-tag" style="background:#111827; color:#FBBF24;">SISTEMA ANFITRIÓN</span>
+                <div class="docker-box-title" style="color:#B45309;">PostgreSQL</div>
+                <ul class="docker-box-list">
+                  <li>▸ Corre <strong>fuera de Docker</strong></li>
+                  <li>▸ Autenticación <code>scram-sha-256</code></li>
+                  <li>▸ Datos independientes de los contenedores</li>
+                  <li>▸ Esquema único en <code>database.sql</code></li>
+                </ul>
+              </div>
+            </div>
+
+            <div class="card-dark" style="padding: 20px 28px; display:flex; align-items:center; justify-content:space-between;">
+              <div style="font-size:20px; font-weight:500;">
+                <span class="hl-amber" style="font-family:var(--font-mono); font-size:15px; font-weight:700; margin-right:10px;">CLAVE</span>
+                <strong>compose.yaml</strong> administra solo Frontend y Backend; reiniciar o reconstruir contenedores <strong>nunca borra la base de datos</strong>.
+              </div>
+            </div>
+          </div>
+
+          <!-- View 3.2: Utilidad de Docker -->
+          <div id="a3-v2" class="a3-stage-view">
+            <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:24px;">
+              <div class="card" style="box-shadow: 10px 10px 0 var(--cobalt);">
+                <span class="mono-tag" style="background:var(--cobalt-mid); color:var(--cobalt-dark); border-color:var(--cobalt);">BENEFICIO 01</span>
+                <div class="docker-box-title">Cero instalación de SDKs</div>
+                <p class="pillar-desc" style="font-size:18px; margin-top:12px;">
+                  El servidor no necesita instalar Node.js, npm, Nginx ni el SDK de .NET 10. Todo se compila dentro de las imágenes Docker de forma idéntica en cualquier equipo.
+                </p>
+              </div>
+              <div class="card" style="box-shadow: 10px 10px 0 var(--mint);">
+                <span class="mono-tag" style="background:var(--mint-soft); color:var(--emerald); border-color:var(--mint);">BENEFICIO 02</span>
+                <div class="docker-box-title">HTTPS y aislamiento listos</div>
+                <p class="pillar-desc" style="font-size:18px; margin-top:12px;">
+                  Frontend y Backend se ejecutan aislados, con certificados TLS locales fuera de Git y puertos configurables sin chocar con otros servicios del servidor.
+                </p>
+              </div>
+              <div class="card" style="box-shadow: 10px 10px 0 var(--amber);">
+                <span class="mono-tag" style="background:var(--amber-soft); color:var(--amber-dark); border-color:var(--amber-dark);">BENEFICIO 03</span>
+                <div class="docker-box-title">Actualización sin riesgo</div>
+                <p class="pillar-desc" style="font-size:18px; margin-top:12px;">
+                  Al separar la base de datos en el anfitrión, se pueden recrear los contenedores para actualizar código manteniendo intacta la persistencia en PostgreSQL.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- View 3.3: Panel control.sh -->
+          <div id="a3-v3" class="a3-stage-view">
+            <div style="display:grid; grid-template-columns: 1.05fr 1fr; gap:26px; align-items:stretch;">
+              <div class="terminal-card">
+                <div class="terminal-bar">
+                  <div class="term-dots">
+                    <span style="background:#EF4444;"></span>
+                    <span style="background:#F59E0B;"></span>
+                    <span style="background:#10B981;"></span>
+                  </div>
+                  <span>bash control.sh</span>
+                </div>
+                <div class="terminal-body">
+<span class="t-hl">🏛️  TecNM Campus Monclova — Panel de Control</span>
+<span class="t-dim">──────────────────────────────────────────────</span>
+  <span class="t-cy">1)</span> 🚀 Iniciar / levantar servicios
+  <span class="t-cy">2)</span> 📊 Ver estatus detallado
+  <span class="t-cy">3)</span> 🛑 Detener servicios
+  <span class="t-cy">4)</span> 🔄 Reiniciar servicios
+  <span class="t-cy">5)</span> 🔨 Recrear servicios
+  <span class="t-hl">6)</span> 🗄️  Administrar base de datos
+       <span class="t-dim">├─ Preparar base nueva y usuario exclusivo</span>
+       <span class="t-dim">├─ Cargar database.sql (explícito)</span>
+       <span class="t-dim">├─ Recrear base (doble confirmación)</span>
+       <span class="t-dim">└─ Limpiar contenedores y base (ACEPTO)</span>
+  <span class="t-cy">7)</span> 📋 Ver registros en vivo
+                </div>
+              </div>
+
+              <div style="display:flex; flex-direction:column; justify-content:space-between; gap:16px;">
+                <div class="card-cobalt" style="padding:18px 22px;">
+                  <div class="pillar-num">AUTOMATIZACIÓN DE CONTENEDORES</div>
+                  <div style="font-family:var(--font-display); font-size:23px; font-weight:900; margin-top:4px;">Puertos, nombres y .env sin editar a mano</div>
+                  <p style="font-size:16px; margin-top:6px; font-weight:500;">
+                    Verifica que los puertos (<code>5173</code> / <code>7001</code>) estén libres en IPv4/IPv6, guarda nombres en el <code>.env</code> raíz y ofrece asistente para <code>backend/.env</code>.
+                  </p>
+                </div>
+                <div class="card-emerald" style="padding:18px 22px;">
+                  <div class="pillar-num" style="color:var(--emerald);">VALIDACIÓN PREVENTIVA</div>
+                  <div style="font-family:var(--font-display); font-size:23px; font-weight:900; margin-top:4px;">Comprueba PostgreSQL antes de arrancar</div>
+                  <p style="font-size:16px; margin-top:6px; font-weight:500;">
+                    Si la base no responde o faltan credenciales, detiene el arranque con un mensaje claro antes de levantar un backend roto.
+                  </p>
+                </div>
+                <div class="card-amber" style="padding:18px 22px;">
+                  <div class="pillar-num" style="color:var(--amber-dark);">OPERACIONES SEGURAS</div>
+                  <div style="font-family:var(--font-display); font-size:23px; font-weight:900; margin-top:4px;">Protección contra pérdida de datos</div>
+                  <p style="font-size:16px; margin-top:6px; font-weight:500;">
+                    Limpiar o recrear la base advierte explícitamente y exige escribir <code>ACEPTO</code> junto con el nombre exacto de la base.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- View 3.4: Salud y Monitoreo -->
+          <div id="a3-v4" class="a3-stage-view">
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:26px;">
+              <div class="card-dark" style="box-shadow: 10px 10px 0 var(--mint);">
+                <span class="mono-tag" style="background:var(--mint); color:#FFF; border-color:#FFF;">VERIFICACIÓN OPERATIVA</span>
+                <div style="font-family:var(--font-display); font-size:40px; font-weight:900; margin-top:14px; color:#F8FAFC;">Endpoints de Salud</div>
+                <p style="font-size:18px; color:#CBD5E1; margin-top:10px; line-height:1.45;">
+                  Incluso si faltan credenciales de Google o Microsoft, el monitoreo sigue activo para diagnosticar el estado del servicio:
+                </p>
+                <div style="margin-top:18px; display:flex; flex-direction:column; gap:12px;">
+                  <div style="background:#1F2937; border:2px solid #34D399; border-radius:10px; padding:12px 16px; font-family:var(--font-mono); font-size:16px;">
+                    <span style="color:#34D399;">GET</span> /api/health <span style="color:#94A3B8;">→ Estado del backend</span>
+                  </div>
+                  <div style="background:#1F2937; border:2px solid #60A5FA; border-radius:10px; padding:12px 16px; font-family:var(--font-mono); font-size:16px;">
+                    <span style="color:#60A5FA;">GET</span> /api/health/database <span style="color:#94A3B8;">→ Conexión PostgreSQL</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card" style="box-shadow: 10px 10px 0 var(--cobalt); display:flex; flex-direction:column; justify-content:center;">
+                <span class="mono-tag" style="background:var(--cobalt-mid); color:var(--cobalt-dark); border-color:var(--cobalt);">COMANDO RÁPIDO</span>
+                <div style="font-family:var(--font-display); font-size:36px; font-weight:900; margin-top:14px;">Estatus en un vistazo</div>
+                <p style="font-size:18px; color:#374151; margin-top:10px; line-height:1.45;">
+                  Con <code>bash control.sh status</code> o la opción 2 del panel se consulta el estado real de ambos contenedores, sus puertos publicados y si responden correctamente.
+                </p>
+                <div style="margin-top:18px; padding:14px 16px; background:#F8FAFC; border:2.5px solid var(--ink); border-radius:12px; font-family:var(--font-mono); font-size:15px; font-weight:700;">
+                  $ bash control.sh status<br/>
+                  <span style="color:var(--mint);">✔</span> backend  · https://localhost:7001<br/>
+                  <span style="color:var(--mint);">✔</span> frontend · https://localhost:5173
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===============================================================
+           ACT 4: LEGISLACIÓN Y LICENCIA (Pasos 19 - 22)
+           =============================================================== -->
+      <section id="act-4" class="act-scene">
+        <div id="act4-wrap">
+          <div class="phase-header" style="margin-bottom: 0;">
+            <span class="phase-header-title">04 // MARCO LEGISLATIVO, PRIVACIDAD Y LICENCIA</span>
+            <span id="a4-badge" class="phase-header-badge">NORMATIVIDAD MEXICANA</span>
+          </div>
+
+          <!-- View 4.1: Fundamento Constitucional y Leyes -->
+          <div id="a4-v1" class="a4-view">
+            <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:22px;">
+              <div class="card-cobalt">
+                <span class="mono-tag" style="background:var(--cobalt); color:#FFF;">CONSTITUCIÓN</span>
+                <div class="docker-box-title" style="color:var(--cobalt-dark);">Artículo 16 (párrafo 2.º)</div>
+                <p class="pillar-desc" style="font-size:18px; margin-top:10px; color:var(--ink);">
+                  Reconoce el derecho a la protección de datos personales y el ejercicio de los derechos <strong>ARCO</strong> (Acceso, Rectificación, Cancelación y Oposición).
+                </p>
+              </div>
+              <div class="card-emerald">
+                <span class="mono-tag" style="background:var(--mint); color:#FFF;">LEYES APLICABLES</span>
+                <div class="docker-box-title" style="color:var(--emerald);">LFPDPPP y LGPDPPSO</div>
+                <p class="pillar-desc" style="font-size:18px; margin-top:10px; color:var(--ink);">
+                  Alineado a los principios de <strong>licitud, finalidad, consentimiento, proporcionalidad y seguridad</strong>. Responsable: <em>TecNM Campus Monclova</em>.
+                </p>
+              </div>
+              <div class="card-amber">
+                <span class="mono-tag" style="background:var(--ink); color:var(--amber-bright);">TRANSPARENCIA</span>
+                <div class="docker-box-title" style="color:var(--amber-dark);">Aviso de Privacidad</div>
+                <p class="pillar-desc" style="font-size:18px; margin-top:10px; color:var(--ink);">
+                  El <strong>Aviso de Privacidad Integral</strong> es público en <code>/aviso-de-privacidad</code>, accesible desde el pie de página y antes de iniciar sesión.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- View 4.2: Minimización de datos -->
+          <div id="a4-v2" class="a4-view">
+            <div style="display:grid; grid-template-columns: 1.45fr 0.85fr; gap:24px; align-items:stretch;">
+              <div class="card" style="box-shadow: 9px 9px 0 var(--cobalt);">
+                <span class="mono-tag" style="background:var(--cobalt-mid); color:var(--cobalt-dark); border-color:var(--cobalt);">LO QUE SÍ SE GUARDA (MÍNIMO INDISPENSABLE)</span>
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Tabla</th>
+                      <th>Datos</th>
+                      <th>Finalidad</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td><code>users</code></td>
+                      <td>Nombre, correos institucionales, IDs OIDC, perfil</td>
+                      <td>Identidad institucional y control de acceso</td>
+                    </tr>
+                    <tr>
+                      <td><code>user_modules</code></td>
+                      <td>Usuario, módulo, <code>is_active</code></td>
+                      <td>Registrar exclusiones o reactivaciones</td>
+                    </tr>
+                    <tr>
+                      <td><code>auth_tokens</code></td>
+                      <td>Hash de ticket/código (60 s), sesión asociada</td>
+                      <td>Intercambio temporal de un solo uso</td>
+                    </tr>
+                    <tr>
+                      <td><code>revoked_sessions</code></td>
+                      <td>ID de sesión (<code>jti</code>) y vencimiento</td>
+                      <td>Invalidar sesiones cerradas antes de expirar</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="card-coral" style="display:flex; flex-direction:column; justify-content:center;">
+                <span class="mono-tag" style="background:var(--coral); color:#FFF; border-color:var(--coral-dark);">PRINCIPIO DE MINIMIZACIÓN</span>
+                <div style="font-family:var(--font-display); font-size:48px; font-weight:900; color:var(--coral-dark); line-height:1; margin-top:16px;">
+                  0 contraseñas<br/>0 datos sensibles
+                </div>
+                <p style="font-size:18px; margin-top:16px; font-weight:500; line-height:1.45; color:var(--ink);">
+                  La plataforma <strong>no recaba datos personales sensibles</strong> ni solicita, transmite o almacena contraseñas de usuarios finales.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- View 4.3: Principio de Seguridad técnico -->
+          <div id="a4-v3" class="a4-view">
+            <div class="sec-grid-2x2">
+              <div class="card" style="box-shadow: 8px 8px 0 var(--cobalt);">
+                <span class="mono-tag" style="background:var(--cobalt-mid); color:var(--cobalt-dark);">01 · AUTENTICACIÓN</span>
+                <div class="pillar-title" style="margin-top:10px;">OIDC con PKCE</div>
+                <p class="pillar-desc" style="font-size:17px;">
+                  Delegada a Microsoft Entra ID y Google Workspace (<code>ResponseType = code</code>, <code>UsePkce = true</code>). Evita suplantación vinculando identificadores federados únicos.
+                </p>
+              </div>
+              <div class="card" style="box-shadow: 8px 8px 0 var(--amber);">
+                <span class="mono-tag" style="background:var(--amber-soft); color:var(--amber-dark);">02 · CRIPTOGRAFÍA</span>
+                <div class="pillar-title" style="margin-top:10px;">Secretos solo en SHA-256</div>
+                <p class="pillar-desc" style="font-size:17px;">
+                  Las API keys de módulos y los tickets/códigos se generan con 32 bytes criptográficos aleatorios y se guardan únicamente como hash <strong>SHA-256</strong>.
+                </p>
+              </div>
+              <div class="card" style="box-shadow: 8px 8px 0 var(--mint);">
+                <span class="mono-tag" style="background:var(--mint-soft); color:var(--emerald);">03 · SESIÓN</span>
+                <div class="pillar-title" style="margin-top:10px;">JWT libre de datos personales</div>
+                <p class="pillar-desc" style="font-size:17px;">
+                  Vigencia de 1 hora, firmado con clave de ≥256 bits, sin correos ni nombres, viajando únicamente en cookie <code>tecnm_session</code> (<code>HttpOnly</code>, <code>Secure</code>, <code>SameSite=Lax</code>).
+                </p>
+              </div>
+              <div class="card" style="box-shadow: 8px 8px 0 var(--ink);">
+                <span class="mono-tag" style="background:var(--ink); color:#FFF;">04 · TRANSPORTE Y BD</span>
+                <div class="pillar-title" style="margin-top:10px;">HTTPS obligatorio y scram-sha-256</div>
+                <p class="pillar-desc" style="font-size:17px;">
+                  Cifrado TLS 1.2 / 1.3 en todo el flujo (cliente, frontend, backend y módulos externos), PostgreSQL con <code>scram-sha-256</code> y secretos/<code>.env</code> fuera de Git.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- View 4.4: Licencia MIT y Cierre -->
+          <div id="a4-v4" class="a4-view">
+            <div style="display:grid; grid-template-columns: 1.2fr 0.8fr; gap:26px; align-items:stretch;">
+              <div class="card-dark" style="box-shadow: 12px 12px 0 var(--amber); display:flex; flex-direction:column; justify-content:space-between;">
+                <div>
+                  <span class="mono-tag" style="background:var(--amber); color:var(--ink);">LICENCIAMIENTO DE SOFTWARE ABIERTO</span>
+                  <div style="font-family:var(--font-display); font-size:74px; font-weight:900; line-height:1; margin-top:16px; color:var(--amber-bright);">
+                    Licencia MIT
+                  </div>
+                  <p style="font-size:20px; color:#E2E8F0; margin-top:16px; line-height:1.45;">
+                    Permite <strong>usar, copiar, modificar, fusionar, publicar, distribuir y sublicenciar</strong> el proyecto libremente, con una sola condición:
+                  </p>
+                </div>
+                <div style="margin-top:20px; padding:16px 20px; background:#1F2937; border:2px solid var(--amber); border-radius:12px; font-family:var(--font-mono); font-size:15px; color:#F8FAFC;">
+                  ▸ Conservar el aviso de derechos de autor y la nota de licencia (<code>LICENSE</code>).<br/>
+                  ▸ Se entrega «tal cual», sin garantía expresa o implícita.
+                </div>
+              </div>
+
+              <div class="card" style="box-shadow: 10px 10px 0 var(--cobalt); display:flex; flex-direction:column; justify-content:space-between;">
+                <div>
+                  <span class="mono-tag" style="background:var(--cobalt-mid); color:var(--cobalt-dark); border-color:var(--cobalt);">CIERRE</span>
+                  <div style="font-family:var(--font-display); font-size:38px; font-weight:900; margin-top:16px; line-height:1.08;">
+                    TecNM_LoginControl
+                  </div>
+                  <p style="font-size:18px; color:#374151; margin-top:12px; line-height:1.45; font-weight:500;">
+                    Autenticación centralizada, integración segura de módulos, despliegue reproducible con Docker + <code>control.sh</code> y cumplimiento normativo.
+                  </p>
+                </div>
+                <div style="padding-top:18px; border-top:2.5px solid var(--ink);">
+                  <div style="font-family:var(--font-mono); font-size:15px; font-weight:700; color:var(--ink);">Angel Fabian Zurita Garcia</div>
+                  <div style="font-family:var(--font-mono); font-size:14px; font-weight:700; color:var(--cobalt); margin-top:4px;">Ingeniería Informática · TecNM Campus Monclova</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Bottom HUD -->
+      <footer id="hud">
+        <div class="hud-progress-wrap">
+          <span id="hud-counter" class="hud-step-badge">01 / 22</span>
+          <span id="hud-title" class="hud-step-title">Portada — TecNM_LoginControl</span>
+          <div class="hud-bar-track">
+            <div id="hud-bar-fill" class="hud-bar-fill"></div>
+          </div>
+        </div>
+        <div class="hud-controls">
+          <span class="hud-hint">← → / ESPACIO · 1–4 · F</span>
+          <button id="btn-prev" class="hud-btn">← Anterior</button>
+          <button id="btn-next" class="hud-btn hud-btn-primary">Siguiente →</button>
+          <button id="btn-fs" class="hud-btn" title="Pantalla completa (F)">⛶</button>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. RESPONSIVE 16:9 STAGE SCALING
+    // =========================================================================
+    const stageEl = document.getElementById("stage");
+    function fitStage() {
+      const scale = Math.min(window.innerWidth / 1600, window.innerHeight / 900);
+      stageEl.style.transform = `scale(${scale})`;
+    }
+    window.addEventListener("resize", fitStage);
+    fitStage();
+
+    // =========================================================================
+    // 2. SVG ARROW HELPER FOR ACT 2
+    // =========================================================================
+    const arrowsLayer = document.getElementById("a2-arrows-active");
+    const NS = "http://www.w3.org/2000/svg";
+
+    function drawArrows(list) {
+      arrowsLayer.innerHTML = "";
+      list.forEach((a, idx) => {
+        const g = document.createElementNS(NS, "g");
+
+        // Main path
+        const path = document.createElementNS(NS, "path");
+        path.setAttribute("d", a.d);
+        path.setAttribute("fill", "none");
+        path.setAttribute("stroke", a.color);
+        path.setAttribute("stroke-width", a.width || 4.5);
+        path.setAttribute("stroke-linecap", "round");
+        if (a.dashed) path.setAttribute("stroke-dasharray", "10 8");
+        path.setAttribute("marker-end", `url(#arrow-${a.marker})`);
+        g.appendChild(path);
+
+        // Label badge on arrow
+        if (a.label) {
+          const rectW = Math.max(110, a.label.length * 8.6 + 24);
+          const rect = document.createElementNS(NS, "rect");
+          rect.setAttribute("x", a.lx - rectW / 2);
+          rect.setAttribute("y", a.ly - 15);
+          rect.setAttribute("width", rectW);
+          rect.setAttribute("height", 30);
+          rect.setAttribute("rx", 8);
+          rect.setAttribute("fill", a.bg || "#111827");
+          rect.setAttribute("stroke", "#111827");
+          rect.setAttribute("stroke-width", "2.5");
+          g.appendChild(rect);
+
+          const text = document.createElementNS(NS, "text");
+          text.setAttribute("x", a.lx);
+          text.setAttribute("y", a.ly + 5);
+          text.setAttribute("text-anchor", "middle");
+          text.setAttribute("fill", a.fg || "#FBBF24");
+          text.setAttribute("font-family", "IBM Plex Mono, monospace");
+          text.setAttribute("font-size", "12.5");
+          text.setAttribute("font-weight", "700");
+          text.textContent = a.label;
+          g.appendChild(text);
+        }
+
+        // Animated travelling dot
+        const dot = document.createElementNS(NS, "circle");
+        dot.setAttribute("r", "7");
+        dot.setAttribute("fill", a.dotColor || a.color);
+        dot.setAttribute("stroke", "#111827");
+        dot.setAttribute("stroke-width", "2");
+        g.appendChild(dot);
+
+        arrowsLayer.appendChild(g);
+
+        const len = path.getTotalLength();
+        if (!a.dashed) {
+          path.style.strokeDasharray = len;
+          path.style.strokeDashoffset = len;
+          gsap.to(path, { strokeDashoffset: 0, duration: 0.55, delay: idx * 0.14, ease: "power2.out" });
+        } else {
+          gsap.fromTo(path, { opacity: 0 }, { opacity: 1, duration: 0.4, delay: idx * 0.14 });
+        }
+
+        // Continuous subtle pulse travel along path
+        const proxy = { t: 0 };
+        const updateDot = () => {
+          const pt = path.getPointAtLength(proxy.t * len);
+          dot.setAttribute("cx", pt.x);
+          dot.setAttribute("cy", pt.y);
+        };
+        updateDot();
+        gsap.to(proxy, {
+          t: 1,
+          duration: 1.5,
+          delay: idx * 0.14,
+          repeat: -1,
+          repeatDelay: 0.45,
+          ease: "power1.inOut",
+          onUpdate: updateDot
+        });
+      });
+    }
+
+    // Helper to style actor nodes in Act 2
+    const actorNodes = {
+      browser: document.getElementById("node-browser"),
+      provider: document.getElementById("node-provider"),
+      login: document.getElementById("node-login"),
+      module: document.getElementById("node-module")
+    };
+
+    function setActors(config) {
+      Object.entries(actorNodes).forEach(([key, el]) => {
+        el.className = "actor-node";
+        const c = config[key];
+        if (!c) {
+          el.classList.add("dimmed");
+        } else {
+          if (c.cls) el.classList.add(c.cls);
+          if (c.bump) {
+            gsap.fromTo(el, { scale: 1 }, { scale: 1.035, duration: 0.18, ease: "back.out(2)", yoyo: true, repeat: 1 });
+          }
+        }
+        if (c && c.state !== undefined) {
+          document.getElementById(`state-${key}`).innerHTML = c.state;
+        }
+      });
+    }
+
+    const payloadZone = document.getElementById("a2-payload-zone");
+    function setPayload(html) {
+      payloadZone.innerHTML = html;
+      const card = payloadZone.firstElementChild;
+      if (card) {
+        gsap.fromTo(card, { opacity: 0, y: 18, scale: 0.97 }, { opacity: 1, y: 0, scale: 1, duration: 0.34, ease: "back.out(1.4)" });
+      }
+    }
+
+    // Build Act 2 substep dots (11 substeps)
+    const subdotsWrap = document.getElementById("a2-substep-dots");
+    for (let i = 0; i < 11; i++) {
+      const d = document.createElement("span");
+      d.className = "subdot";
+      subdotsWrap.appendChild(d);
+    }
+
+    function updateAct2Header(subIdx, phaseName) {
+      document.getElementById("a2-phase-label").textContent = `FLUJO DE INTEGRACIÓN // ${phaseName}`;
+      document.getElementById("a2-step-pill").textContent = `PASO ${subIdx} / 11`;
+      Array.from(subdotsWrap.children).forEach((dot, i) => {
+        dot.className = "subdot";
+        if (i + 1 < subIdx) dot.classList.add("done");
+        else if (i + 1 === subIdx) dot.classList.add("current");
+      });
+    }
+
+    // =========================================================================
+    // 3. ACT SWITCHER
+    // =========================================================================
+    let currentAct = 0;
+    function showAct(actNum) {
+      if (currentAct === actNum) return;
+      currentAct = actNum;
+      document.querySelectorAll(".act-scene").forEach((s, idx) => {
+        const isTarget = idx + 1 === actNum;
+        s.classList.toggle("active", isTarget);
+        if (isTarget) {
+          gsap.fromTo(s, { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.32, ease: "power3.out" });
+        } else {
+          gsap.set(s, { opacity: 0 });
+        }
+      });
+      document.querySelectorAll(".act-pill").forEach((p) => {
+        p.classList.toggle("active", Number(p.dataset.jumpAct) === actNum);
+      });
+    }
+
+    // =========================================================================
+    // 4. ALL 22 PRESENTATION STEPS
+    // =========================================================================
+    const steps = [
+      // ---------------- ACT 1 (Steps 1 - 3) ----------------
+      {
+        act: 1,
+        title: "Portada — TecNM_LoginControl",
+        run() {
+          const hero = document.getElementById("a1-hero");
+          const cmp = document.getElementById("a1-compare");
+          const pil = document.getElementById("a1-pillars");
+          cmp.style.display = "none";
+          pil.style.display = "none";
+          hero.style.padding = "48px 52px";
+          hero.querySelector(".a1-title").style.fontSize = "84px";
+          hero.querySelector(".a1-subtitle").style.display = "block";
+          hero.querySelector(".a1-author-bar").style.display = "flex";
+          gsap.fromTo(hero, { opacity: 0, y: 24, scale: 0.98 }, { opacity: 1, y: 0, scale: 1, duration: 0.42, ease: "power3.out" });
+        }
+      },
+      {
+        act: 1,
+        title: "Propósito — ¿Qué problema resuelve?",
+        run() {
+          const hero = document.getElementById("a1-hero");
+          const cmp = document.getElementById("a1-compare");
+          const pil = document.getElementById("a1-pillars");
+          hero.style.padding = "22px 32px";
+          hero.querySelector(".a1-title").style.fontSize = "48px";
+          hero.querySelector(".a1-subtitle").style.display = "none";
+          hero.querySelector(".a1-author-bar").style.display = "none";
+          cmp.style.display = "grid";
+          pil.style.display = "none";
+          gsap.fromTo(["#a1-cmp-bad", "#a1-cmp-good"], { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.36, stagger: 0.12, ease: "back.out(1.4)" });
+        }
+      },
+      {
+        act: 1,
+        title: "Síntesis — Los 3 pilares de LoginControl",
+        run() {
+          const hero = document.getElementById("a1-hero");
+          const cmp = document.getElementById("a1-compare");
+          const pil = document.getElementById("a1-pillars");
+          hero.style.padding = "20px 30px";
+          hero.querySelector(".a1-title").style.fontSize = "44px";
+          hero.querySelector(".a1-subtitle").style.display = "none";
+          hero.querySelector(".a1-author-bar").style.display = "none";
+          cmp.style.display = "grid";
+          pil.style.display = "grid";
+          gsap.set(["#a1-cmp-bad", "#a1-cmp-good"], { opacity: 0.72, y: 0 });
+          gsap.fromTo(["#a1-p1", "#a1-p2", "#a1-p3"], { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.35, stagger: 0.1, ease: "back.out(1.5)" });
+        }
+      },
+
+      // ---------------- ACT 2 (Steps 4 - 14) ----------------
+      {
+        act: 2,
+        title: "Flujo 1/11 — Inicio de sesión con proveedor institucional",
+        run() {
+          updateAct2Header(1, "AUTENTICACIÓN INSTITUCIONAL");
+          setActors({
+            browser: { cls: "active-amber", bump: true, state: "Entra a LoginControl y elige<br/><strong>Google</strong> o <strong>Microsoft</strong>" },
+            provider: { cls: "active-cobalt", bump: true, state: "Valida correo y organización<br/><span class='cookie-chip chip-cobalt'>OIDC + PKCE</span>" },
+            login: { state: "Redirige a /api/session/login/{provider}" },
+            module: { state: "Ruta fija: /auth/remote-login<br/>Tiene moduleId + apiKey" }
+          });
+          drawArrows([
+            { d: "M 336 124 L 580 124", color: "#D97706", marker: "amber", label: "Elige proveedor", lx: 458, ly: 100, bg: "#FEF3C7", fg: "#B45309" },
+            { d: "M 180 236 L 180 388", color: "#1D4ED8", marker: "cobalt", label: "OIDC + PKCE", lx: 180, ly: 312, bg: "#1D4ED8", fg: "#FFFFFF" }
+          ]);
+          setPayload(`
+            <div class="payload-card">
+              <div class="payload-head">
+                <span class="payload-route">GET /api/session/login/{google | microsoft}</span>
+                <span class="payload-badge">SIN CONTRASEÑAS LOCALES</span>
+              </div>
+              <div class="payload-grid">
+                <div class="payload-kv">
+                  <div class="kv-k">Google Workspace</div>
+                  <div class="kv-v">@itsmva.edu.mx</div>
+                  <div class="kv-note">Valida correo verificado, dominio exacto y organización.</div>
+                </div>
+                <div class="payload-kv">
+                  <div class="kv-k">Microsoft Entra ID</div>
+                  <div class="kv-v">@monclova.tecnm.mx</div>
+                  <div class="kv-note">Valida correo, tenant autorizado y su ID único (oid).</div>
+                </div>
+              </div>
+            </div>
+          `);
+          document.getElementById("a2-step-text").innerHTML =
+            "El usuario entra a <strong>LoginControl</strong> y selecciona Google o Microsoft. El proveedor valida su identidad institucional mediante <strong>OIDC + PKCE</strong>.";
+        }
+      },
+      {
+        act: 2,
+        title: "Flujo 2/11 — Creación de sesión central (cookie tecnm_session)",
+        run() {
+          updateAct2Header(2, "SESIÓN CENTRAL");
+          setActors({
+            browser: { cls: "active-amber", bump: true, state: "Sesión activa en el portal<br/><span class='cookie-chip chip-cobalt'>tecnm_session (1h)</span>" },
+            provider: { state: "Callback verificado ✔" },
+            login: { cls: "active-cobalt", bump: true, state: "Crea/vincula usuario (tipo default)<br/>Firma JWT con jti único" },
+            module: { state: "Ruta fija: /auth/remote-login<br/>En espera" }
+          });
+          drawArrows([
+            { d: "M 336 476 Q 472 476 582 212", color: "#059669", marker: "emerald", label: "Identidad verificada", lx: 468, ly: 404, bg: "#ECFDF5", fg: "#047857" },
+            { d: "M 582 154 L 340 154", color: "#1D4ED8", marker: "cobalt", label: "Set-Cookie: tecnm_session", lx: 461, ly: 180, bg: "#111827", fg: "#FBBF24" }
+          ]);
+          setPayload(`
+            <div class="payload-card dark-payload">
+              <div class="payload-head">
+                <span class="payload-route">Set-Cookie: tecnm_session=...</span>
+                <span class="payload-badge">HttpOnly · Secure · SameSite=Lax</span>
+              </div>
+              <div class="payload-grid cols-3">
+                <div class="payload-kv">
+                  <div class="kv-k">Alta automática</div>
+                  <div class="kv-v">tipo: default</div>
+                  <div class="kv-note">En su primer ingreso; otros tipos se asignan aparte.</div>
+                </div>
+                <div class="payload-kv">
+                  <div class="kv-k">Contenido JWT</div>
+                  <div class="kv-v">sub + jti + exp</div>
+                  <div class="kv-note">Sin correos, nombres ni datos personales.</div>
+                </div>
+                <div class="payload-kv">
+                  <div class="kv-k">Vigencia</div>
+                  <div class="kv-v">1 hora</div>
+                  <div class="kv-note">Inaccesible desde JavaScript del navegador.</div>
+                </div>
+              </div>
+            </div>
+          `);
+          document.getElementById("a2-step-text").innerHTML =
+            "<strong>LoginControl</strong> recibe la confirmación del proveedor, registra o vincula la cuenta y entrega la cookie segura <strong>tecnm_session</strong> al navegador.";
+        }
+      },
+      {
+        act: 2,
+        title: "Flujo 3/11 — ¿Cómo se decide qué módulos ve el usuario?",
+        run() {
+          updateAct2Header(3, "REGLAS DE ACCESO Y TABLERO");
+          setActors({
+            browser: { cls: "active-amber", state: "Tablero de módulos visibles<br/><span class='cookie-chip chip-cobalt'>tecnm_session</span>" },
+            provider: { state: "Ya no participa en el flujo" },
+            login: { cls: "active-cobalt", bump: true, state: "Filtra catálogo en BD:<br/><strong>GET /api/modules</strong>" },
+            module: { state: "Ejemplo en catálogo:<br/>Servicio Social (activo)" }
+          });
+          drawArrows([
+            { d: "M 336 128 L 580 128", color: "#1D4ED8", marker: "cobalt", label: "GET /api/modules", lx: 458, ly: 104, bg: "#DBEAFE", fg: "#1E3A8A" },
+            { d: "M 580 164 L 340 164", color: "#059669", marker: "emerald", label: "Lista filtrada", lx: 458, ly: 190, bg: "#ECFDF5", fg: "#047857" }
+          ]);
+          setPayload(`
+            <div class="payload-card">
+              <div class="payload-head">
+                <span class="payload-route">3 FILTROS PARA VER UN MÓDULO</span>
+                <span class="payload-badge">MODELO OPT-OUT · SOLO SUPERADMIN ADMINISTRA</span>
+              </div>
+              <div class="payload-grid cols-3">
+                <div class="payload-kv" style="border-color:var(--mint); background:var(--mint-soft);">
+                  <div class="kv-k" style="color:var(--emerald);">1. Estado del módulo</div>
+                  <div class="kv-v">is_active = true</div>
+                  <div class="kv-note">Si está deshabilitado, nadie lo ve ni puede entrar.</div>
+                </div>
+                <div class="payload-kv" style="border-color:var(--cobalt); background:var(--cobalt-soft);">
+                  <div class="kv-k">2. Perfil vs adminOnly</div>
+                  <div class="kv-v">admin / superadmin</div>
+                  <div class="kv-note"><code>adminOnly=false</code>: todos. <code>true</code>: solo admin/superadmin.</div>
+                </div>
+                <div class="payload-kv" style="border-color:var(--amber-dark); background:var(--amber-soft);">
+                  <div class="kv-k" style="color:var(--amber-dark);">3. Exclusión (opt-out)</div>
+                  <div class="kv-v">user_modules</div>
+                  <div class="kv-note">Sin fila = acceso permitido. Con <code>is_active=false</code> = bloqueado.</div>
+                </div>
+              </div>
+            </div>
+          `);
+          document.getElementById("a2-step-text").innerHTML =
+            "Al cargar el tablero, LoginControl consulta la base de datos y muestra solo los módulos <strong>activos</strong>, compatibles con el <strong>perfil</strong> del usuario y sin <strong>exclusión</strong>.";
+        }
+      },
+      {
+        act: 2,
+        title: "Flujo 4/11 — Clic en un módulo: emisión de ticket preliminar",
+        run() {
+          updateAct2Header(4, "LANZAMIENTO DEL MÓDULO (LAUNCH)");
+          setActors({
+            browser: { cls: "active-amber", bump: true, state: "Da clic en Servicio Social<br/>Navega con <strong>?ticket=...</strong>" },
+            provider: { state: "—" },
+            login: { cls: "active-cobalt", bump: true, state: "POST /api/modules/{id}/launch<br/>Genera ticket (60 s · 1 uso)" },
+            module: { cls: "active-emerald", state: "Recibirá la 1.ª llegada en<br/>/auth/remote-login" }
+          });
+          drawArrows([
+            { d: "M 336 126 L 580 126", color: "#1D4ED8", marker: "cobalt", label: "POST /launch", lx: 458, ly: 102, bg: "#DBEAFE", fg: "#1E3A8A" },
+            { d: "M 922 134 L 1166 134", color: "#D97706", marker: "amber", label: "?ticket=TICKET_64HEX", lx: 1044, ly: 108, bg: "#111827", fg: "#FBBF24" }
+          ]);
+          setPayload(`
+            <div class="payload-card">
+              <div class="payload-head">
+                <span class="payload-route">GET /auth/remote-login?ticket=TICKET_TEMPORAL</span>
+                <span class="payload-badge">NO ES CANJEABLE TODAVÍA</span>
+              </div>
+              <div class="payload-grid">
+                <div class="payload-kv">
+                  <div class="kv-k">Qué verifica LoginControl</div>
+                  <div class="kv-v">Sesión + Permiso vigente</div>
+                  <div class="kv-note">El usuario se toma de la cookie, nunca de parámetros del cliente.</div>
+                </div>
+                <div class="payload-kv">
+                  <div class="kv-k">Qué viaja en la URL</div>
+                  <div class="kv-v">Solo ticket (64 hex · 60 s)</div>
+                  <div class="kv-note">No viajan API key, nombre, correo ni JWT central.</div>
+                </div>
+              </div>
+            </div>
+          `);
+          document.getElementById("a2-step-text").innerHTML =
+            "Al dar clic en un módulo, LoginControl genera un <strong>ticket temporal</strong> (60 s, 1 uso) y redirige al navegador hacia <strong>/auth/remote-login?ticket=...</strong>.";
+        }
+      },
+      {
+        act: 2,
+        title: "Flujo 5/11 — 1.ª llegada: el módulo crea state y redirige a authorize",
+        run() {
+          updateAct2Header(5, "CORRELACIÓN DEL NAVEGADOR (1.ª LLEGADA)");
+          setActors({
+            browser: { cls: "active-amber", state: "Guarda cookie del módulo:<br/><span class='cookie-chip chip-cobalt'>tecnm_session</span><span class='cookie-chip chip-mint'>module_state</span>" },
+            provider: { state: "—" },
+            login: { cls: "active-cobalt", state: "Recibirá /api/modules/authorize<br/>con ticket + state" },
+            module: { cls: "active-emerald", bump: true, state: "Genera state aleatorio<br/>Devuelve 302 a LoginControl" }
+          });
+          drawArrows([
+            { d: "M 1168 164 L 926 164", color: "#059669", marker: "emerald", label: "302 /authorize?ticket&state", lx: 1047, ly: 190, bg: "#ECFDF5", fg: "#047857" }
+          ]);
+          setPayload(`
+            <div class="payload-card emerald-payload">
+              <div class="payload-head">
+                <span class="payload-route">HTTP/1.1 302 Found (desde Servicio Social)</span>
+                <span class="payload-badge">PROTECCIÓN CONTRA INYECCIÓN DE SESIÓN</span>
+              </div>
+              <div class="payload-code"><span class="code-k">Set-Cookie:</span> <span class="code-g">module_state=0123456789abcdef...</span>; Path=/auth/remote-login; Max-Age=120; HttpOnly; Secure
+<span class="code-k">Referrer-Policy:</span> no-referrer
+<span class="code-k">Location:</span> https://logintecmonclova.com/api/modules/authorize?<span class="code-v">ticket=TICKET_TEMPORAL</span>&amp;<span class="code-g">state=0123...</span></div>
+            </div>
+          `);
+          document.getElementById("a2-step-text").innerHTML =
+            "El módulo genera un <strong>state</strong> aleatorio, lo guarda en su cookie <strong>module_state</strong> y devuelve al navegador hacia <strong>/api/modules/authorize</strong> llevando ambos valores.";
+        }
+      },
+      {
+        act: 2,
+        title: "Flujo 6/11 — LoginControl confirma navegador y emite code",
+        run() {
+          updateAct2Header(6, "CONFIRMACIÓN Y EMISIÓN DE CÓDIGO");
+          setActors({
+            browser: { cls: "active-amber", state: "Lleva tecnm_session + module_state<br/>Sigue 302 con <strong>code + state</strong>" },
+            provider: { state: "—" },
+            login: { cls: "active-cobalt", bump: true, state: "✔ Mismo usuario del ticket<br/>Consume ticket → crea <strong>code</strong>" },
+            module: { cls: "active-emerald", state: "Recibirá la 2.ª llegada en<br/>/auth/remote-login" }
+          });
+          drawArrows([
+            { d: "M 336 136 L 580 136", color: "#1D4ED8", marker: "cobalt", label: "Cookie tecnm_session", lx: 458, ly: 110, bg: "#DBEAFE", fg: "#1E3A8A" },
+            { d: "M 922 136 L 1166 136", color: "#D97706", marker: "amber", label: "302 ?code=...&state=...", lx: 1044, ly: 110, bg: "#111827", fg: "#FBBF24" }
+          ]);
+          setPayload(`
+            <div class="payload-card dark-payload">
+              <div class="payload-head">
+                <span class="payload-route">GET /api/modules/authorize?ticket=...&amp;state=...</span>
+                <span class="payload-badge">TRANSACCIÓN SERIALIZABLE</span>
+              </div>
+              <div class="payload-grid cols-3">
+                <div class="payload-kv">
+                  <div class="kv-k">1. Verifica dueño</div>
+                  <div class="kv-v">Cookie == Ticket</div>
+                  <div class="kv-note">Un ticket ajeno se rechaza aunque sea válido.</div>
+                </div>
+                <div class="payload-kv">
+                  <div class="kv-k">2. Consume ticket</div>
+                  <div class="kv-v">browser_confirmed = true</div>
+                  <div class="kv-note">El ticket queda inutilizable inmediatamente.</div>
+                </div>
+                <div class="payload-kv">
+                  <div class="kv-k">3. Emite code</div>
+                  <div class="kv-v">64 hex · 60 s · 1 uso</div>
+                  <div class="kv-note">Regresa al módulo con el mismo <code>state</code>.</div>
+                </div>
+              </div>
+            </div>
+          `);
+          document.getElementById("a2-step-text").innerHTML =
+            "<strong>LoginControl</strong> confirma que la sesión del navegador pertenece al dueño del ticket, lo consume y redirige al módulo con un <strong>code</strong> canjeable y el mismo <strong>state</strong>.";
+        }
+      },
+      {
+        act: 2,
+        title: "Flujo 7/11 — 2.ª llegada: comprobación exacta de state",
+        run() {
+          updateAct2Header(7, "COMPROBACIÓN DE CORRELACIÓN (2.ª LLEGADA)");
+          setActors({
+            browser: { cls: "active-amber", state: "Envía ?code&state + cookie<br/><span class='cookie-chip chip-coral'>module_state eliminada</span>" },
+            provider: { state: "—" },
+            login: { state: "Esperando canje desde backend" },
+            module: { cls: "active-emerald", bump: true, state: "✔ state (URL) == module_state<br/>Borra cookie (Max-Age=0)" }
+          });
+          drawArrows([
+            { d: "M 326 52 Q 753 -2 1174 52", color: "#059669", marker: "emerald", label: "GET /auth/remote-login?code=...&state=...", lx: 753, ly: 22, bg: "#ECFDF5", fg: "#047857" }
+          ]);
+          setPayload(`
+            <div class="payload-card">
+              <div class="payload-head">
+                <span class="payload-route">VALIDACIÓN EN SERVICIO SOCIAL</span>
+                <span class="payload-badge">REGLA ESTRICTA</span>
+              </div>
+              <div class="payload-grid">
+                <div class="payload-kv" style="background:var(--mint-soft); border-color:var(--mint);">
+                  <div class="kv-k" style="color:var(--emerald);">Si state == cookie module_state</div>
+                  <div class="kv-v">✔ Correlación aprobada</div>
+                  <div class="kv-note">Elimina la cookie (<code>Max-Age=0</code>) y conserva <code>code</code> para canjearlo.</div>
+                </div>
+                <div class="payload-kv" style="background:var(--coral-soft); border-color:var(--coral);">
+                  <div class="kv-k" style="color:var(--coral-dark);">Si falta o no coincide</div>
+                  <div class="kv-v">✘ Acceso rechazado</div>
+                  <div class="kv-note">No llama al canje ni crea sesión.</div>
+                </div>
+              </div>
+            </div>
+          `);
+          document.getElementById("a2-step-text").innerHTML =
+            "En la segunda llegada, el módulo compara el <strong>state</strong> de la URL con su cookie <strong>module_state</strong> y la elimina. Solo si coinciden procede al canje.";
+        }
+      },
+      {
+        act: 2,
+        title: "Flujo 8/11 — Canje servidor a servidor (POST /api/modules/exchange)",
+        run() {
+          updateAct2Header(8, "CANJE BACKEND A BACKEND");
+          setActors({
+            browser: { state: "No participa en este paso<br/>(Nunca ve la API key)" },
+            provider: { state: "—" },
+            login: { cls: "active-cobalt", bump: true, state: "Recibe POST /api/modules/exchange<br/>Autentica al módulo" },
+            module: { cls: "active-emerald", bump: true, state: "Su backend envía:<br/><strong>Bearer apiKey + moduleId + code</strong>" }
+          });
+          drawArrows([
+            { d: "M 1168 148 L 930 148", color: "#111827", marker: "ink", width: 5.5, label: "POST /modules/exchange", lx: 1047, ly: 118, bg: "#111827", fg: "#FBBF24" }
+          ]);
+          setPayload(`
+            <div class="payload-card dark-payload">
+              <div class="payload-head">
+                <span class="payload-route">POST https://logintecmonclova.com/api/modules/exchange</span>
+                <span class="payload-badge">SOLO ENTRE BACKENDS</span>
+              </div>
+              <div class="payload-code"><span class="code-k">Authorization:</span> Bearer <span class="code-v">API_KEY_DEL_MODULO</span>   <span style="color:#94A3B8;">// 64 hex, guardada solo en el backend</span>
+<span class="code-k">Content-Type:</span>  application/json
+
+{
+  <span class="code-k">"moduleId"</span>: <span class="code-g">"22222222-2222-4222-8222-222222222222"</span>,
+  <span class="code-k">"code"</span>:     <span class="code-v">"CODIGO_TEMPORAL"</span>
+}</div>
+            </div>
+          `);
+          document.getElementById("a2-step-text").innerHTML =
+            "El backend del módulo envía directamente a LoginControl un <strong>POST</strong> autenticado con su <strong>API key</strong>, su <strong>moduleId</strong> y el <strong>code</strong> recibido.";
+        }
+      },
+      {
+        act: 2,
+        title: "Flujo 9/11 — Validación y respuesta 200 OK con identidad",
+        run() {
+          updateAct2Header(9, "ENTREGA DE IDENTIDAD (200 OK)");
+          setActors({
+            browser: { state: "Esperando redirección final" },
+            provider: { state: "—" },
+            login: { cls: "active-cobalt", bump: true, state: "✔ API key · ✔ Módulo activo<br/>✔ Código único · Marca como usado" },
+            module: { cls: "active-emerald", bump: true, state: "Recibe JSON con<br/><strong>user + session</strong>" }
+          });
+          drawArrows([
+            { d: "M 922 148 L 1164 148", color: "#059669", marker: "emerald", width: 5.5, label: "200 OK { user, session }", lx: 1044, ly: 118, bg: "#059669", fg: "#FFFFFF" }
+          ]);
+          setPayload(`
+            <div class="payload-card emerald-payload">
+              <div class="payload-head">
+                <span class="payload-route">HTTP/1.1 200 OK · Cache-Control: no-store</span>
+                <span class="payload-badge">UN SOLO CANJE EXITOSO</span>
+              </div>
+              <div class="payload-code">{
+  <span class="code-k">"user"</span>: {
+    <span class="code-k">"id"</span>: <span class="code-g">"11111111-1111-4111-8111-111111111111"</span>,
+    <span class="code-k">"firstNames"</span>: <span class="code-v">"Ana María"</span>, <span class="code-k">"paternalLastName"</span>: <span class="code-v">"García"</span>,
+    <span class="code-k">"googleEmail"</span>: <span class="code-g">"ana@itsmva.edu.mx"</span>, <span class="code-k">"microsoftEmail"</span>: <span class="code-g">"ana@monclova.tecnm.mx"</span>
+  },
+  <span class="code-k">"session"</span>: { <span class="code-k">"id"</span>: <span class="code-v">"33333333-..."</span>, <span class="code-k">"expiresAt"</span>: <span class="code-v">"2026-12-03T20:00:00+00:00"</span> }
+}</div>
+            </div>
+          `);
+          document.getElementById("a2-step-text").innerHTML =
+            "LoginControl valida todo, marca el código como usado y responde <strong>200 OK</strong> con los datos del <strong>usuario</strong> y el identificador de la <strong>sesión central</strong>.";
+        }
+      },
+      {
+        act: 2,
+        title: "Flujo 10/11 — El módulo crea su sesión propia y limpia la URL",
+        run() {
+          updateAct2Header(10, "INGRESO COMPLETADO");
+          setActors({
+            browser: { cls: "active-amber", bump: true, state: "Ya dentro de Servicio Social<br/><span class='cookie-chip chip-mint'>Sesión local activa</span>" },
+            provider: { state: "—" },
+            login: { state: "Sesión central activa" },
+            module: { cls: "active-emerald", bump: true, state: "Crea su propia sesión con user.id<br/>Redirige a / (URL limpia)" }
+          });
+          drawArrows([
+            { d: "M 1174 52 Q 753 -2 332 52", color: "#059669", marker: "emerald", width: 4.5, label: "302 https://serviciosocialtecmonclova.com/", lx: 753, ly: 22, bg: "#111827", fg: "#6EE7B7" }
+          ]);
+          setPayload(`
+            <div class="payload-card">
+              <div class="payload-head">
+                <span class="payload-route">SESIÓN LOCAL INDEPENDIENTE</span>
+                <span class="payload-badge">SIN OTRO LOGIN</span>
+              </div>
+              <div class="payload-grid cols-3">
+                <div class="payload-kv">
+                  <div class="kv-k">Identificación</div>
+                  <div class="kv-v">user.id (UUID)</div>
+                  <div class="kv-note">Identificador estable del usuario en LoginControl.</div>
+                </div>
+                <div class="payload-kv">
+                  <div class="kv-k">URL limpia</div>
+                  <div class="kv-v">Sin ?code ni ?state</div>
+                  <div class="kv-note">Evita fugas en historial o encabezados Referer.</div>
+                </div>
+                <div class="payload-kv">
+                  <div class="kv-k">Si falla el canje</div>
+                  <div class="kv-v">400 / 401 / 403 / 409</div>
+                  <div class="kv-note">No crea sesión; el usuario reintenta desde LoginControl.</div>
+                </div>
+              </div>
+            </div>
+          `);
+          document.getElementById("a2-step-text").innerHTML =
+            "Servicio Social crea su propia sesión local usando <strong>user.id</strong>, limpia los parámetros de la URL y muestra la aplicación sin volver a pedir credenciales.";
+        }
+      },
+      {
+        act: 2,
+        title: "Flujo 11/11 — Validación continua y cierre de sesión central",
+        run() {
+          updateAct2Header(11, "REVOCACIÓN Y VIGENCIA CENTRAL");
+          setActors({
+            browser: { state: "Si cierra sesión en LoginControl,<br/>se cierra también en los módulos" },
+            provider: { state: "—" },
+            login: { cls: "active-cobalt", bump: true, state: "Consulta revoked_sessions,<br/>módulo activo y permisos" },
+            module: { cls: "active-emerald", bump: true, state: "POST /api/modules/validate-session<br/>Si 401 → cierra sesión local" }
+          });
+          drawArrows([
+            { d: "M 1168 126 L 928 126", color: "#1D4ED8", marker: "cobalt", dashed: true, label: "POST /validate-session", lx: 1047, ly: 100, bg: "#DBEAFE", fg: "#1E3A8A" },
+            { d: "M 926 170 L 1166 170", color: "#DC2626", marker: "coral", label: "204 Vigente · 401 Revocada", lx: 1047, ly: 196, bg: "#FEE2E2", fg: "#991B1B" }
+          ]);
+          setPayload(`
+            <div class="payload-card dark-payload">
+              <div class="payload-head">
+                <span class="payload-route">POST /api/modules/validate-session</span>
+                <span class="payload-badge">RESPETA LOGOUT Y EXCLUSIONES</span>
+              </div>
+              <div class="payload-grid">
+                <div class="payload-kv" style="border-color:#34D399;">
+                  <div class="kv-k" style="color:#6EE7B7;">204 No Content</div>
+                  <div class="kv-v">Sesión y permiso vigentes</div>
+                  <div class="kv-note">El módulo permite continuar con la petición protegida.</div>
+                </div>
+                <div class="payload-kv" style="border-color:#F87171;">
+                  <div class="kv-k" style="color:#FCA5A5;">401 Unauthorized (o fallo de red)</div>
+                  <div class="kv-v">Deniega y cierra sesión local</div>
+                  <div class="kv-note">Se dispara si hubo logout (<code>revoked_sessions</code>), vencimiento o baja de permiso.</div>
+                </div>
+              </div>
+            </div>
+          `);
+          document.getElementById("a2-step-text").innerHTML =
+            "El módulo verifica con <strong>validate-session</strong> si la sesión central sigue vigente. Si el usuario cerró sesión o perdió acceso, responde <strong>401</strong> y el módulo cierra su sesión local.";
+        }
+      },
+
+      // ---------------- ACT 3 (Steps 15 - 18) ----------------
+      {
+        act: 3,
+        title: "Despliegue 1/4 — Arquitectura Docker + PostgreSQL en anfitrión",
+        run() {
+          document.getElementById("a3-badge").textContent = "ARQUITECTURA HÍBRIDA";
+          showSubView(".a3-stage-view", "a3-v1");
+          gsap.fromTo(["#a3-c-front", "#a3-c-back", "#a3-c-pg"], { opacity: 0, y: 22 }, { opacity: 1, y: 0, duration: 0.36, stagger: 0.12, ease: "back.out(1.4)" });
+        }
+      },
+      {
+        act: 3,
+        title: "Despliegue 2/4 — ¿Para qué sirve Docker en este proyecto?",
+        run() {
+          document.getElementById("a3-badge").textContent = "UTILIDAD DE DOCKER";
+          showSubView(".a3-stage-view", "a3-v2");
+          gsap.fromTo("#a3-v2 .card", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.36, stagger: 0.12, ease: "back.out(1.4)" });
+        }
+      },
+      {
+        act: 3,
+        title: "Despliegue 3/4 — Orquestación total con control.sh",
+        run() {
+          document.getElementById("a3-badge").textContent = "PANEL CONTROL.SH";
+          showSubView(".a3-stage-view", "a3-v3");
+          gsap.fromTo("#a3-v3 .terminal-card", { opacity: 0, x: -24 }, { opacity: 1, x: 0, duration: 0.38, ease: "power3.out" });
+          gsap.fromTo("#a3-v3 .card-cobalt, #a3-v3 .card-emerald, #a3-v3 .card-amber", { opacity: 0, x: 24 }, { opacity: 1, x: 0, duration: 0.36, stagger: 0.1, ease: "back.out(1.3)" });
+        }
+      },
+      {
+        act: 3,
+        title: "Despliegue 4/4 — Monitoreo y verificación operativa",
+        run() {
+          document.getElementById("a3-badge").textContent = "DISPONIBILIDAD";
+          showSubView(".a3-stage-view", "a3-v4");
+          gsap.fromTo("#a3-v4 > div > div", { opacity: 0, y: 22 }, { opacity: 1, y: 0, duration: 0.38, stagger: 0.12, ease: "back.out(1.4)" });
+        }
+      },
+
+      // ---------------- ACT 4 (Steps 19 - 22) ----------------
+      {
+        act: 4,
+        title: "Legislación 1/4 — Fundamento constitucional y privacidad",
+        run() {
+          document.getElementById("a4-badge").textContent = "NORMATIVIDAD MEXICANA";
+          showSubView(".a4-view", "a4-v1");
+          gsap.fromTo("#a4-v1 > div > div", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.36, stagger: 0.12, ease: "back.out(1.4)" });
+        }
+      },
+      {
+        act: 4,
+        title: "Legislación 2/4 — Inventario y minimización de datos",
+        run() {
+          document.getElementById("a4-badge").textContent = "MINIMIZACIÓN DE DATOS";
+          showSubView(".a4-view", "a4-v2");
+          gsap.fromTo("#a4-v2 > div > div", { opacity: 0, y: 22 }, { opacity: 1, y: 0, duration: 0.38, stagger: 0.12, ease: "back.out(1.4)" });
+        }
+      },
+      {
+        act: 4,
+        title: "Legislación 3/4 — Principio de Seguridad en la arquitectura",
+        run() {
+          document.getElementById("a4-badge").textContent = "MEDIDAS CRIPTOGRÁFICAS";
+          showSubView(".a4-view", "a4-v3");
+          gsap.fromTo("#a4-v3 .card", { opacity: 0, y: 20, scale: 0.97 }, { opacity: 1, y: 0, scale: 1, duration: 0.34, stagger: 0.08, ease: "back.out(1.4)" });
+        }
+      },
+      {
+        act: 4,
+        title: "Legislación 4/4 — Licencia MIT y cierre",
+        run() {
+          document.getElementById("a4-badge").textContent = "LICENCIA MIT";
+          showSubView(".a4-view", "a4-v4");
+          gsap.fromTo("#a4-v4 > div > div", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.4, stagger: 0.14, ease: "back.out(1.4)" });
+        }
+      }
+    ];
+
+    function showSubView(selector, targetId) {
+      document.querySelectorAll(selector).forEach((el) => {
+        el.classList.toggle("visible", el.id === targetId);
+      });
+    }
+
+    // =========================================================================
+    // 5. NAVIGATION CONTROLLER
+    // =========================================================================
+    let currentIndex = 0;
+    const hudCounter = document.getElementById("hud-counter");
+    const hudTitle = document.getElementById("hud-title");
+    const hudBar = document.getElementById("hud-bar-fill");
+    const btnPrev = document.getElementById("btn-prev");
+    const btnNext = document.getElementById("btn-next");
+
+    function goToStep(index) {
+      const clamped = Math.max(0, Math.min(steps.length - 1, index));
+      currentIndex = clamped;
+      gsap.globalTimeline.clear();
+
+      const step = steps[currentIndex];
+      showAct(step.act);
+      step.run();
+
+      const numStr = String(currentIndex + 1).padStart(2, "0");
+      const totStr = String(steps.length).padStart(2, "0");
+      hudCounter.textContent = `${numStr} / ${totStr}`;
+      hudTitle.textContent = step.title;
+      hudBar.style.width = `${((currentIndex + 1) / steps.length) * 100}%`;
+
+      btnPrev.disabled = currentIndex === 0;
+      btnNext.disabled = currentIndex === steps.length - 1;
+      btnNext.textContent = currentIndex === steps.length - 1 ? "Fin ✓" : "Siguiente →";
+    }
+
+    btnPrev.addEventListener("click", () => goToStep(currentIndex - 1));
+    btnNext.addEventListener("click", () => goToStep(currentIndex + 1));
+
+    document.querySelectorAll(".act-pill").forEach((pill) => {
+      pill.addEventListener("click", () => {
+        const targetAct = Number(pill.dataset.jumpAct);
+        const firstIdx = steps.findIndex((s) => s.act === targetAct);
+        if (firstIdx !== -1) goToStep(firstIdx);
+      });
+    });
+
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.();
+      } else {
+        document.exitFullscreen?.();
+      }
+    }
+    document.getElementById("btn-fs").addEventListener("click", toggleFullscreen);
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight" || e.key === " " || e.key === "PageDown") {
+        e.preventDefault();
+        goToStep(currentIndex + 1);
+      } else if (e.key === "ArrowLeft" || e.key === "PageUp") {
+        e.preventDefault();
+        goToStep(currentIndex - 1);
+      } else if (e.key === "Home") {
+        e.preventDefault();
+        goToStep(0);
+      } else if (e.key === "End") {
+        e.preventDefault();
+        goToStep(steps.length - 1);
+      } else if (["1", "2", "3", "4"].includes(e.key)) {
+        const firstIdx = steps.findIndex((s) => s.act === Number(e.key));
+        if (firstIdx !== -1) goToStep(firstIdx);
+      } else if (e.key.toLowerCase() === "f") {
+        toggleFullscreen();
+      }
+    });
+
+    // Start at step 0
+    goToStep(0);
+  </script>
+</body>
+</html>
