@@ -15,6 +15,39 @@ La opción «Limpiar contenedores y base» dentro del submenú de base de datos 
 
 Requiere Docker Compose, Python 3, OpenSSL, curl y el cliente `psql`. Al iniciar o recrear backend se elige o crea su `.env`; antes de arrancarlo se comprueba la conexión PostgreSQL; si falla, la operación se detiene. Los puertos publicados escuchan en las interfaces del servidor, sujetos a la red y el firewall. Configurar PostgreSQL para aceptar conexiones desde la red de Docker y autorizar al usuario de aplicación. El panel permite preparar una base nueva con usuario exclusivo, cargar `database.sql` con credenciales introducidas en cada ejecución, consultar estados y recrear contenedores o la base. Recrear la base elimina sus datos y requiere dos confirmaciones. Las opciones «Iniciar / levantar servicios» (crea el contenedor si falta o lo inicia si existe), «Detener servicios», «Reiniciar servicios» y «Recrear servicios» permiten elegir backend, frontend o ambos. Al crear o recrear un contenedor se solicitan su nombre y el puerto publicado; se guarda junto a los puertos en el `.env` raíz (`5173` para frontend y `7001` para backend por defecto). Iniciar, detener, reiniciar y consultar estados utilizan los nombres guardados, sin pedirlos nuevamente. Recrear elimina los contenedores seleccionados y repite el flujo completo de creación. La navegación del panel y los submenús usa entrada confirmada con Enter (con `0` para volver o salir); «Ambos» procesa primero el backend. Consulte [la guía de setup](docs/setup.md#panel-con-postgresql-en-el-anfitrión).
 
+### Prerrequisitos de Docker y PostgreSQL en el anfitrión
+
+Antes de ejecutar `bash control.sh` por primera vez, prepara el entorno anfitrión:
+
+1. **Docker y herramientas base:**
+   - Instala Docker Engine, el plugin `docker compose` (v2) y Buildx, además de `python3`, `openssl`, `curl` y el cliente `psql`.
+   - Habilita el daemon de Docker y agrega tu usuario al grupo `docker` para operar sin `sudo`:
+     ```bash
+     sudo systemctl enable --now docker
+     sudo usermod -aG docker "$USER"
+     # Abre una nueva sesión (o ejecuta `newgrp docker`) para aplicar el grupo
+     ```
+
+2. **PostgreSQL accesible desde contenedores (`host.docker.internal`):**
+   - Por defecto, PostgreSQL solo escucha en `localhost` y rechaza conexiones desde la red interna de Docker. Edita `postgresql.conf` (por ejemplo `/etc/postgresql/<versión>/main/postgresql.conf`) para permitir escuchar en las interfaces necesarias:
+     ```conf
+     listen_addresses = '*'
+     ```
+   - En `pg_hba.conf` (junto a `postgresql.conf`), autoriza las subredes bridge de Docker con autenticación por contraseña (`scram-sha-256`):
+     ```text
+     host    all             all             172.16.0.0/12           scram-sha-256
+     ```
+   - Si utilizas firewall (por ejemplo `ufw`), permite el tráfico al puerto `5432/tcp` desde la subred o interfaz bridge de Docker.
+   - Reinicia PostgreSQL para aplicar los cambios:
+     ```bash
+     sudo systemctl restart postgresql
+     ```
+   - Asegúrate de contar con un rol administrador con permisos para crear bases y roles (`SUPERUSER` o `CREATEDB` + `CREATEROLE`) si usarás el asistente «Preparar base nueva y usuario exclusivo» del panel.
+
+3. **Acceso por HTTPS:**
+   - Tanto frontend (`5173` por defecto) como backend (`7001` por defecto) sirven **HTTPS** con certificado local autofirmado.
+   - Abre la aplicación usando `https://localhost:5173` (entrar por `http://` produce `400 Bad Request` en Nginx) y acepta el certificado local en el navegador.
+
 ## Módulos externos
 
 LoginControl permite registrar aplicaciones externas y asignar sus accesos. Solo `superadmin` administra el catálogo y los permisos, por usuario, módulo o lote de usuarios existentes. Las URLs de recepción de módulos requieren HTTPS en todos los entornos. Los módulos canjean códigos de un uso desde su backend y crean su sesión propia. Consultar [contrato](specs/module-access.spec.md), [guía de integración](module-integration.md) y [plan](plans/module-access-plan.md). El receptor debe preparar y comprobar su cookie de correlación según la guía; LoginControl verifica la sesión del navegador antes de emitir el código canjeable.
