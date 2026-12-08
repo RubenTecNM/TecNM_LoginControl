@@ -50,6 +50,17 @@ CREATE TABLE users (
 CREATE UNIQUE INDEX users_google_email_unique ON users (lower(google_email));
 CREATE UNIQUE INDEX users_microsoft_email_unique ON users (lower(microsoft_email));
 
+CREATE TABLE students (
+    user_id uuid PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+    enrollment_number varchar(32) NOT NULL,
+    career varchar(150),
+    semester integer,
+    CONSTRAINT students_enrollment_number_format CHECK (enrollment_number ~ '^[a-z]+[0-9]{8}$'),
+    CONSTRAINT students_career_not_blank CHECK (career IS NULL OR career ~ '[^[:space:]]'),
+    CONSTRAINT students_semester_positive CHECK (semester IS NULL OR semester > 0)
+);
+CREATE UNIQUE INDEX students_enrollment_number_unique ON students (lower(enrollment_number));
+
 CREATE TABLE modules (
     id uuid PRIMARY KEY,
     name varchar(150) NOT NULL CHECK (name ~ '[^[:space:]]'),

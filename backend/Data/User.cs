@@ -13,4 +13,5 @@ public sealed class User
     public string? MicrosoftEmail { get; set; }
     public Guid? MicrosoftTenantId { get; set; }
     public Guid? MicrosoftObjectId { get; set; }
+    public Student? Student { get; set; }
 }

@@ -53,6 +53,7 @@ foreach (var origin in allowedOrigins)
 builder.Services.AddControllers();
 builder.Services.AddScoped<ModuleAdminService>();
 builder.Services.AddScoped<ModuleExchangeService>();
+builder.Services.AddScoped<ModuleUserQueryService>();
 builder.Services.AddSessionAuthentication(configuration);
 builder.Services.AddDbContext<TecNMDbContext>(options =>
 {

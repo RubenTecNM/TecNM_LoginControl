@@ -24,6 +24,21 @@ public sealed class SessionController(SessionService sessions) : ControllerBase
         return result is null ? Unauthorized() : Ok(result);
     }
 
+    [HttpPut("student")]
+    public async Task<IActionResult> UpdateStudentProfile([FromBody] UpdateStudentProfileRequest? request, CancellationToken cancellationToken)
+    {
+        if (!sessions.IsTrustedOrigin(Request.Headers.Origin.ToString())) return StatusCode(403);
+        var result = await sessions.GetSessionAsync(Request.Cookies[SessionService.CookieName], cancellationToken);
+        if (result is null) return Unauthorized();
+        var update = await sessions.UpdateStudentProfileAsync(result.User.Id, request?.Career, request?.Semester, cancellationToken);
+        return update.Status switch
+        {
+            StudentProfileUpdateStatus.Updated => Ok(update.Student),
+            StudentProfileUpdateStatus.NotFound => NotFound(new { message = "No existe un registro de alumno para esta cuenta." }),
+            _ => BadRequest(new { message = update.ErrorMessage ?? "Los datos del alumno no son válidos." })
+        };
+    }
+
     [HttpPost("logout")]
     public async Task<IActionResult> Logout(CancellationToken cancellationToken)
     {

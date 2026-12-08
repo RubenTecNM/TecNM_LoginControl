@@ -44,12 +44,13 @@ public sealed class SessionService(TecNMDbContext db, IConfiguration configurati
         var parts = normalizedEmail.Split('@');
         if (parts.Length != 2 || string.IsNullOrWhiteSpace(parts[0])) return null;
 
-        return provider switch
+        var user = provider switch
         {
             "google" => await FindGoogleUserAsync(principal, normalizedEmail, parts[1], cancellationToken),
             "microsoft" => await FindMicrosoftUserAsync(principal, normalizedEmail, parts[1], cancellationToken),
             _ => null
         };
+        return user is null ? null : await ClassifyDefaultUserAsync(user, normalizedEmail, cancellationToken);
     }
 
     private async Task<User?> FindGoogleUserAsync(ClaimsPrincipal principal, string email, string domain, CancellationToken cancellationToken)
@@ -72,6 +73,34 @@ public sealed class SessionService(TecNMDbContext db, IConfiguration configurati
         if (existing is not null) return existing;
         if (await db.Set<User>().AsNoTracking().AnyAsync(user => user.GoogleEmail != null && user.GoogleEmail.ToLower() == email, cancellationToken)
             || await db.Set<User>().AsNoTracking().AnyAsync(user => user.GoogleSubject == subject, cancellationToken)) return null;
+
+        if (StudentEnrollment.TryExtractFromEmail(email, out var enrollment))
+        {
+            var oppositeEmail = $"{enrollment}@monclova.tecnm.mx";
+            try
+            {
+                var updated = await db.Set<User>()
+                    .Where(user => user.MicrosoftEmail != null && user.MicrosoftEmail.ToLower() == oppositeEmail
+                        && user.GoogleEmail == null && user.GoogleSubject == null)
+                    .ExecuteUpdateAsync(update => update
+                        .SetProperty(user => user.GoogleEmail, email)
+                        .SetProperty(user => user.GoogleSubject, subject), cancellationToken);
+                if (updated > 0)
+                {
+                    return await users.SingleOrDefaultAsync(user => user.GoogleSubject == subject
+                        && user.GoogleEmail != null && user.GoogleEmail.ToLower() == email, cancellationToken);
+                }
+                if (await db.Set<User>().AsNoTracking().AnyAsync(
+                    user => user.MicrosoftEmail != null && user.MicrosoftEmail.ToLower() == oppositeEmail, cancellationToken))
+                {
+                    return null;
+                }
+            }
+            catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.UniqueViolation)
+            {
+                return null;
+            }
+        }
 
         return await CreateUserAsync("google", principal, email, subject, null, null, cancellationToken);
     }
@@ -103,6 +132,35 @@ public sealed class SessionService(TecNMDbContext db, IConfiguration configurati
         if (existing is not null) return existing;
         if (await db.Set<User>().AsNoTracking().AnyAsync(user => user.MicrosoftEmail != null && user.MicrosoftEmail.ToLower() == email, cancellationToken)
             || await db.Set<User>().AsNoTracking().AnyAsync(user => user.MicrosoftTenantId == tenant && user.MicrosoftObjectId == objectId, cancellationToken)) return null;
+
+        if (StudentEnrollment.TryExtractFromEmail(email, out var enrollment))
+        {
+            var oppositeEmail = $"{enrollment}@itsmva.edu.mx";
+            try
+            {
+                var updated = await db.Set<User>()
+                    .Where(user => user.GoogleEmail != null && user.GoogleEmail.ToLower() == oppositeEmail
+                        && user.MicrosoftEmail == null && user.MicrosoftTenantId == null && user.MicrosoftObjectId == null)
+                    .ExecuteUpdateAsync(update => update
+                        .SetProperty(user => user.MicrosoftEmail, email)
+                        .SetProperty(user => user.MicrosoftTenantId, tenant)
+                        .SetProperty(user => user.MicrosoftObjectId, objectId), cancellationToken);
+                if (updated > 0)
+                {
+                    return await users.SingleOrDefaultAsync(user => user.MicrosoftTenantId == tenant && user.MicrosoftObjectId == objectId
+                        && user.MicrosoftEmail != null && user.MicrosoftEmail.ToLower() == email, cancellationToken);
+                }
+                if (await db.Set<User>().AsNoTracking().AnyAsync(
+                    user => user.GoogleEmail != null && user.GoogleEmail.ToLower() == oppositeEmail, cancellationToken))
+                {
+                    return null;
+                }
+            }
+            catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.UniqueViolation)
+            {
+                return null;
+            }
+        }
 
         return await CreateUserAsync("microsoft", principal, email, null, tenant, objectId, cancellationToken);
     }
@@ -143,6 +201,57 @@ public sealed class SessionService(TecNMDbContext db, IConfiguration configurati
                 : await users.SingleOrDefaultAsync(item => item.MicrosoftTenantId == tenantId && item.MicrosoftObjectId == objectId
                     && item.MicrosoftEmail != null && item.MicrosoftEmail.ToLower() == email, cancellationToken);
         }
+    }
+
+    private async Task<User> ClassifyDefaultUserAsync(User user, string normalizedEmail, CancellationToken cancellationToken)
+    {
+        if (user.UserType.Code != "default") return user;
+
+        if (StudentEnrollment.TryExtractFromEmail(normalizedEmail, out var enrollment))
+        {
+            if (!await db.Set<Student>().AsNoTracking().AnyAsync(student => student.UserId == user.Id, cancellationToken))
+            {
+                var student = new Student
+                {
+                    UserId = user.Id,
+                    EnrollmentNumber = enrollment,
+                    Career = null,
+                    Semester = null
+                };
+                db.Add(student);
+                try
+                {
+                    await db.SaveChangesAsync(cancellationToken);
+                }
+                catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+                {
+                    db.Entry(student).State = EntityState.Detached;
+                }
+            }
+            return user;
+        }
+
+        var docenteType = await db.Set<UserType>().AsNoTracking()
+            .SingleOrDefaultAsync(type => type.Code == "docente", cancellationToken);
+        if (docenteType is not null)
+        {
+            var updated = await db.Set<User>()
+                .Where(item => item.Id == user.Id && item.UserTypeId == user.UserTypeId)
+                .ExecuteUpdateAsync(update => update.SetProperty(item => item.UserTypeId, docenteType.Id), cancellationToken);
+            if (updated > 0)
+            {
+                user.UserTypeId = docenteType.Id;
+                user.UserType = docenteType;
+            }
+            else
+            {
+                var reloaded = await db.Set<User>().Include(item => item.UserType).AsNoTracking()
+                    .SingleOrDefaultAsync(item => item.Id == user.Id, cancellationToken);
+                if (reloaded is not null) return reloaded;
+            }
+        }
+
+        return user;
     }
 
     private static (string FirstNames, string PaternalLastName) DisplayNames(ClaimsPrincipal principal, string email)
@@ -217,13 +326,61 @@ public sealed class SessionService(TecNMDbContext db, IConfiguration configurati
             if (!Guid.TryParse(principal.FindFirst("sub")?.Value, out var id)
                 || !Guid.TryParse(principal.FindFirst("jti")?.Value, out var sessionId) || sessionId == Guid.Empty
                 || await db.Set<RevokedSession>().AsNoTracking().AnyAsync(x => x.Id == sessionId, cancellationToken)) return null;
-            var user = await db.Set<User>().Include(item => item.UserType).AsNoTracking().SingleOrDefaultAsync(item => item.Id == id, cancellationToken);
+            var user = await db.Set<User>()
+                .Include(item => item.UserType)
+                .Include(item => item.Student)
+                .AsNoTracking()
+                .SingleOrDefaultAsync(item => item.Id == id, cancellationToken);
             if (user is null) return null;
+            var student = user.Student is null
+                ? null
+                : new SessionStudent(user.Student.EnrollmentNumber, user.Student.Career, user.Student.Semester);
             return new SessionResponse(new SessionUser(user.Id, user.FirstNames, user.PaternalLastName, user.MaternalLastName,
-                new SessionUserType(user.UserType.Code, user.UserType.Name)), new DateTimeOffset(validatedToken.ValidTo, TimeSpan.Zero), sessionId);
+                new SessionUserType(user.UserType.Code, user.UserType.Name), student), new DateTimeOffset(validatedToken.ValidTo, TimeSpan.Zero), sessionId);
         }
         catch (SecurityTokenException) { return null; }
         catch (ArgumentException) { return null; }
+    }
+
+    public static readonly IReadOnlyList<string> AllowedCareers =
+    [
+        "Ingeniería Informática",
+        "Ingeniería Industrial",
+        "Ingeniería Electrónica",
+        "Ingeniería en Gestión Empresarial",
+        "Ingeniería en Energías Sustentables"
+    ];
+
+    public const int MinSemester = 1;
+    public const int MaxSemester = 14;
+
+    public async Task<StudentProfileUpdateResult> UpdateStudentProfileAsync(Guid userId, string? career, int? semester, CancellationToken cancellationToken)
+    {
+        var normalizedCareer = career?.Trim() ?? "";
+        if (!AllowedCareers.Contains(normalizedCareer, StringComparer.Ordinal))
+        {
+            return new StudentProfileUpdateResult(StudentProfileUpdateStatus.Invalid, null, "Selecciona una carrera válida del catálogo institucional.");
+        }
+
+        if (semester is null || semester < MinSemester || semester > MaxSemester)
+        {
+            return new StudentProfileUpdateResult(StudentProfileUpdateStatus.Invalid, null, $"Selecciona un semestre válido entre {MinSemester} y {MaxSemester}.");
+        }
+
+        var student = await db.Set<Student>().SingleOrDefaultAsync(item => item.UserId == userId, cancellationToken);
+        if (student is null)
+        {
+            return new StudentProfileUpdateResult(StudentProfileUpdateStatus.NotFound, null, null);
+        }
+
+        student.Career = normalizedCareer;
+        student.Semester = semester.Value;
+        await db.SaveChangesAsync(cancellationToken);
+
+        return new StudentProfileUpdateResult(
+            StudentProfileUpdateStatus.Updated,
+            new SessionStudent(student.EnrollmentNumber, student.Career, student.Semester),
+            null);
     }
 
     public async Task RevokeAsync(SessionResponse session, CancellationToken cancellationToken)
@@ -253,5 +410,9 @@ public sealed class SessionService(TecNMDbContext db, IConfiguration configurati
 }
 
 public sealed record SessionUserType(string Code, string Name);
-public sealed record SessionUser(Guid Id, string FirstNames, string PaternalLastName, string? MaternalLastName, SessionUserType UserType);
+public sealed record SessionStudent(string EnrollmentNumber, string? Career, int? Semester);
+public sealed record SessionUser(Guid Id, string FirstNames, string PaternalLastName, string? MaternalLastName, SessionUserType UserType, SessionStudent? Student = null);
 public sealed record SessionResponse(SessionUser User, DateTimeOffset ExpiresAt, Guid SessionId);
+public sealed record UpdateStudentProfileRequest(string? Career, int? Semester);
+public enum StudentProfileUpdateStatus { Updated, Invalid, NotFound }
+public sealed record StudentProfileUpdateResult(StudentProfileUpdateStatus Status, SessionStudent? Student, string? ErrorMessage);

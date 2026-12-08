@@ -29,6 +29,10 @@ Rutas relativas al origen público HTTPS de LoginControl. Respuestas con `Cache-
 | `GET /api/modules/authorize` | Cookie, query `{ticket,state}`: confirma navegador, consume ticket y redirige a `<entryUrl>/auth/remote-login` con `{code,state}`. |
 | `POST /api/modules/exchange` | Header `Authorization: Bearer API_KEY`, JSON `{moduleId,code}`; devuelve `{user:{id,firstNames,paternalLastName,maternalLastName,googleEmail,microsoftEmail},session:{id,expiresAt}}`. |
 | `POST /api/modules/validate-session` | API key del módulo y `{moduleId,userId,sessionId,expiresAt}`; responde `204` únicamente si la sesión, módulo y acceso siguen vigentes (`401` si inválido o revocado). |
+| `GET /api/modules/users/{id}` | Headers `Authorization: Bearer <API_KEY>` y `X-Module-Id: <UUID>`: `200` objeto usuario o `404` (`400` si `id` es inválido). |
+| `GET /api/modules/users/by-email?email=...` | Headers `Authorization: Bearer <API_KEY>` y `X-Module-Id: <UUID>`: `200` objeto usuario por correo Google o Microsoft (case-insensitive) o `404` (`400` si falta o está vacío). |
+| `GET /api/modules/users/by-enrollment/{enrollment}` | Headers `Authorization: Bearer <API_KEY>` y `X-Module-Id: <UUID>`: `200` objeto usuario por matrícula exacta (case-insensitive) o `404` (`400` si está vacía). |
+| `GET /api/modules/users?id=...&email=...&enrollment=...&fullName=...` | Headers `Authorization: Bearer <API_KEY>` y `X-Module-Id: <UUID>`: búsqueda por filtros exactos (`AND`, mínimo un filtro); `200` `{ "users": [ ... ] }` (`400` si falta todo filtro o `id` es inválido). |
 | `GET /api/admin/modules` | Solo superadmin: catálogo `ModuleView` (`{id,name,entryUrl,isActive,adminOnly}`, y `debugWarning` únicamente en `Development` si `entryUrl` no es HTTPS base válido), sin claves. |
 | `POST /api/admin/modules` | `{name,entryUrl,isActive,adminOnly}`; devuelve `{module,apiKey}` una sola vez (`module` incluye `adminOnly`). |
 | `PATCH /api/admin/modules/{id}` | `{name,entryUrl,isActive,adminOnly}`; modifica módulo y devuelve `ModuleView`. |
@@ -39,9 +43,21 @@ Rutas relativas al origen público HTTPS de LoginControl. Respuestas con `Cache-
 | `GET /api/admin/modules/{moduleId}/users` | Usuarios con estado `isActive` de acceso efectivo. |
 | `PUT /api/admin/modules/{moduleId}/users` | `{mode,userIds,isActive}`; desactivar crea o actualiza filas `user_modules` con `is_active = false`; activar reactiva filas desactivadas o mantiene acceso; resultado `{created,changed,unchanged}`. |
 
-Mutaciones con cookie requieren origen exacto configurado; canje autentica módulo, no cookie. No ampliar CORS para peticiones entre backends. Campos de identidad nulables: apellido materno y ambos correos; al menos un correo está registrado. No entregar tipo de usuario, JWT ni identificadores externos de proveedor.
+Mutaciones con cookie requieren origen exacto configurado; canje y consulta de usuarios autentican módulo, no cookie. No ampliar CORS para peticiones entre backends. Campos de identidad nulables: apellido materno y ambos correos; al menos un correo está registrado. No entregar tipo de usuario, JWT ni identificadores externos de proveedor.
 
-Errores: `400` entrada o código inválidos (incluye usado, vencido o de otro módulo), `401` sesión o API key inválidas, `403` autorización, origen, módulo o asignación deshabilitados, `404` recurso administrativo ausente. Errores de canje no entregan identidad. Fallos transitorios deben controlarse sin exponer excepciones ni secretos.
+Errores: `400` entrada o código inválidos (incluye usado, vencido o de otro módulo, o falta de filtros/parámetros requeridos en consulta), `401` sesión o API key/módulo inválidos (`Authorization` / `X-Module-Id` ausente o API key no coincide), `403` autorización, origen, módulo inactivo o asignación deshabilitados, `404` recurso administrativo o usuario ausente. Errores de canje no entregan identidad. Fallos transitorios deben controlarse sin exponer excepciones ni secretos.
+
+### Consulta de usuarios para módulos
+
+Los módulos registrados pueden consultar usuarios servidor a servidor mediante los endpoints `GET /api/modules/users...`:
+
+- **Autenticación y alcance**: todas las rutas requieren `Authorization: Bearer <API_KEY>` (64 caracteres) y `X-Module-Id: <UUID>`. Se valida que el módulo exista y la API key coincida (`401` si falta, tiene formato inválido o no coincide) y que el módulo esté activo (`403` si está inactivo). Permite consultar cualquier usuario registrado en LoginControl, esté o no excluido del módulo en `user_modules`. Todas las respuestas incluyen `Cache-Control: no-store`.
+- **Rutas y filtros**:
+  - `GET /api/modules/users/{id}`: busca por UUID del usuario (`200` objeto usuario, `404` si no existe, `400` si `id` es inválido).
+  - `GET /api/modules/users/by-email?email=...`: busca por `google_email` o `microsoft_email` sin distinguir mayúsculas/minúsculas (`200` objeto usuario, `400` si `email` falta o está vacío, `404` si no existe).
+  - `GET /api/modules/users/by-enrollment/{enrollment}`: busca por matrícula exacta en `students.enrollment_number` sin distinguir mayúsculas/minúsculas (`200` objeto usuario, `400` si está vacía, `404` si no existe).
+  - `GET /api/modules/users?id=...&email=...&enrollment=...&fullName=...`: filtra con `AND` usando al menos un parámetro y responde `200` con `{ "users": [ ... ] }` (`400` si no se envía ningún filtro o si `id` no es un UUID válido). `fullName` compara el nombre completo concatenado (`first_names + paternal_last_name + coalesce(maternal_last_name, '')`) convertido a minúsculas y sin espacios.
+- **Payload de usuario**: `{ id, firstNames, paternalLastName, maternalLastName, googleEmail, microsoftEmail }` sin `userType` ni identificadores internos de proveedor (`googleSubject`, `microsoftTenantId`, `microsoftObjectId`). Si el usuario tiene rol `default` y registro en `students`, se incluye `"student": { "enrollmentNumber", "career", "semester" }` (con `career` y `semester` nulables); en caso contrario (`docente`, `admin`, `superadmin` o `default` sin registro en `students`), se omite la propiedad `student`.
 
 ## Asignaciones particulares y masivas (exclusiones opt-out)
 
@@ -78,6 +94,7 @@ Validar `state` con caracteres ASCII alfanuméricos, guion y guion bajo; límite
 - Clave ausente, incorrecta o reemplazada se rechaza; secretos nunca aparecen en listados.
 - Exclusiones y reactivaciones por usuario, módulo y lote son consistentes; repetir no duplica filas.
 - Alta posterior a excluir todos conserva acceso por defecto según su tipo y `adminOnly`; IDs desconocidos rechazan lote entero.
+- Consulta de usuarios para módulos exige `Authorization: Bearer <API_KEY>` (64 caracteres) y `X-Module-Id: <UUID>` válidos (`401` si falta o no coincide, `403` si módulo inactivo), permite consultar usuarios excluidos del módulo, normaliza `fullName` sin espacios y en minúsculas, omite `userType` e identificadores de proveedor, e incluye `student` únicamente para usuarios `default` con registro en `students`.
 - Login, logout y vencimiento institucional conservan su comportamiento.
 - Pruebas con PostgreSQL aislado y compilaciones de ambas áreas; build no sustituye comprobaciones funcionales.
 

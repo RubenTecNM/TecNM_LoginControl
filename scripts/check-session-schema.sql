@@ -40,4 +40,20 @@ SELECT pg_temp.expect_rejected($sql$INSERT INTO users (id,user_type_id,first_nam
 SELECT pg_temp.expect_rejected($sql$INSERT INTO users (id,user_type_id,first_names,paternal_last_name,microsoft_email,microsoft_tenant_id,microsoft_object_id) VALUES ('10000000-0000-4000-8000-000000000004','00000000-0000-4000-8000-000000000003','Ana','Pérez','LUIS@monclova.tecnm.mx','20000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000002')$sql$);
 SELECT pg_temp.expect_rejected($sql$INSERT INTO users (id,user_type_id,first_names,paternal_last_name,microsoft_email,microsoft_tenant_id,microsoft_object_id) VALUES ('10000000-0000-4000-8000-000000000004','00000000-0000-4000-8000-000000000003','Ana','Pérez','other@sub.monclova.tecnm.mx','20000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000002')$sql$);
 SELECT pg_temp.expect_rejected($sql$INSERT INTO users (id,user_type_id,first_names,paternal_last_name,google_email,google_subject) VALUES ('10000000-0000-4000-8000-000000000004','00000000-0000-4000-8000-000000000003','Ana','Pérez','other@itsmva.edu.mx','   ')$sql$);
+
+INSERT INTO students (user_id, enrollment_number, career, semester)
+VALUES ('10000000-0000-4000-8000-000000000002', 'i21050357', NULL, NULL);
+INSERT INTO students (user_id, enrollment_number, career, semester)
+VALUES ('10000000-0000-4000-8000-000000000003', 'l21050999', 'Ingeniería en Sistemas Computacionales', 5);
+
+SELECT pg_temp.expect_rejected($sql$INSERT INTO students (user_id,enrollment_number,career,semester) VALUES ('10000000-0000-4000-8000-000000000001','21050357',NULL,NULL)$sql$);
+SELECT pg_temp.expect_rejected($sql$INSERT INTO students (user_id,enrollment_number,career,semester) VALUES ('10000000-0000-4000-8000-000000000001','i2105035',NULL,NULL)$sql$);
+SELECT pg_temp.expect_rejected($sql$INSERT INTO students (user_id,enrollment_number,career,semester) VALUES ('10000000-0000-4000-8000-000000000001','I21050357',NULL,NULL)$sql$);
+SELECT pg_temp.expect_rejected($sql$INSERT INTO students (user_id,enrollment_number,career,semester) VALUES ('10000000-0000-4000-8000-000000000001','i210503579',NULL,NULL)$sql$);
+SELECT pg_temp.expect_rejected($sql$INSERT INTO students (user_id,enrollment_number,career,semester) VALUES ('10000000-0000-4000-8000-000000000001','i21050357',NULL,NULL)$sql$);
+SELECT pg_temp.expect_rejected($sql$INSERT INTO students (user_id,enrollment_number,career,semester) VALUES ('10000000-0000-4000-8000-000000000001','i21050123','',NULL)$sql$);
+SELECT pg_temp.expect_rejected($sql$INSERT INTO students (user_id,enrollment_number,career,semester) VALUES ('10000000-0000-4000-8000-000000000001','i21050123','   ',NULL)$sql$);
+SELECT pg_temp.expect_rejected($sql$INSERT INTO students (user_id,enrollment_number,career,semester) VALUES ('10000000-0000-4000-8000-000000000001','i21050123',NULL,0)$sql$);
+SELECT pg_temp.expect_rejected($sql$INSERT INTO students (user_id,enrollment_number,career,semester) VALUES ('10000000-0000-4000-8000-000000000001','i21050123',NULL,-1)$sql$);
+SELECT pg_temp.expect_rejected($sql$INSERT INTO students (user_id,enrollment_number,career,semester) VALUES ('10000000-0000-4000-8000-000000000099','i21050123',NULL,NULL)$sql$);
 ROLLBACK;

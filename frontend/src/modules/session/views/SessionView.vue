@@ -4,7 +4,8 @@ import { ModulesPanel } from '../../modules'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { UiAlert, UiBadge, UiBasePage, UiButton, UiCard, UiLayout, UiPageHeader } from '../../../shared/components'
-import { getSession, login, logout, type Session } from '../api/session'
+import StudentRegistrationDialog from '../components/StudentRegistrationDialog.vue'
+import { getSession, login, logout, type Session, type StudentProfile } from '../api/session'
 
 const route = useRoute()
 const router = useRouter()
@@ -16,6 +17,7 @@ const error = ref('')
 const sessionUnavailable = ref(false)
 const redirecting = ref(false)
 const expired = ref(false)
+const studentDialogOpen = ref(false)
 let expirationTimer: ReturnType<typeof setTimeout> | undefined
 let requestVersion = 0
 let disposed = false
@@ -31,9 +33,29 @@ const roleTone = computed<'purple' | 'warning' | 'info'>(() => {
   return 'info'
 })
 
+const needsStudentRegistration = computed(() => {
+  const student = session.value?.user.student
+  return Boolean(student && (student.career === null || student.semester === null))
+})
+
+function onStudentUpdated(student: StudentProfile) {
+  if (!session.value) return
+  session.value = {
+    ...session.value,
+    user: {
+      ...session.value.user,
+      student,
+    },
+  }
+  if (student.career !== null && student.semester !== null) {
+    studentDialogOpen.value = false
+  }
+}
+
 function clearSession(isExpired = false) {
   clearTimeout(expirationTimer)
   session.value = null
+  studentDialogOpen.value = false
   expired.value = isExpired
 }
 
@@ -55,6 +77,11 @@ async function refreshSession() {
     session.value = result
     sessionVersion.value++
     expired.value = false
+    if (result.user.student && (result.user.student.career === null || result.user.student.semester === null)) {
+      studentDialogOpen.value = true
+    } else {
+      studentDialogOpen.value = false
+    }
     clearTimeout(expirationTimer)
     expirationTimer = setTimeout(() => {
       requestVersion++
@@ -135,8 +162,21 @@ onUnmounted(() => {
       </UiPageHeader>
       <UiLayout kind="stack">
         <UiAlert v-if="error" tone="danger">{{ error }}</UiAlert>
+        <UiAlert v-if="needsStudentRegistration && !studentDialogOpen" tone="warning" title="Registro de alumno pendiente">
+          <div class="student-reminder">
+            <span>Aún faltan datos en tu registro escolar (carrera o semestre).</span>
+            <UiButton variant="secondary" @click="studentDialogOpen = true">Completar registro</UiButton>
+          </div>
+        </UiAlert>
         <ModulesPanel :key="sessionVersion" :admin="session.user.userType.code === 'superadmin'" @invalid-session="clearSession(true)" />
       </UiLayout>
+      <StudentRegistrationDialog
+        v-if="needsStudentRegistration && session.user.student"
+        v-model="studentDialogOpen"
+        :student="session.user.student"
+        @updated="onStudentUpdated"
+        @invalid-session="clearSession(true)"
+      />
     </div>
   </UiBasePage>
   <UiBasePage v-else fluid class="session-page">
@@ -190,6 +230,7 @@ onUnmounted(() => {
 .portal-page :deep(.eyebrow) { color: var(--color-accent); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 8px; }
 .portal-page :deep(h1) { overflow-wrap: anywhere; }
 .portal-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.student-reminder { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-top: 4px; }
 .session-page { display: grid; grid-template-columns: 5fr 7fr; min-height: 100%; }
 .session-intro { display: flex; flex-direction: column; justify-content: space-between; gap: 48px; padding: clamp(64px, 12vw, 172px) clamp(32px, 5vw, 72px) 64px; background: var(--color-primary-tint); }
 .session-intro__line { display: block; width: 42px; height: 4px; margin-bottom: 26px; background: var(--color-accent); }
