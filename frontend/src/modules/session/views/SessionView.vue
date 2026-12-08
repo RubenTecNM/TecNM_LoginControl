@@ -3,7 +3,7 @@ import axios from 'axios'
 import { ModulesPanel } from '../../modules'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { UiAlert, UiBasePage, UiButton, UiCard, UiLayout } from '../../../shared/components'
+import { UiAlert, UiBadge, UiBasePage, UiButton, UiCard, UiLayout, UiPageHeader } from '../../../shared/components'
 import { getSession, login, logout, type Session } from '../api/session'
 
 const route = useRoute()
@@ -23,6 +23,13 @@ let disposed = false
 const fullName = computed(() => session.value
   ? [session.value.user.firstNames, session.value.user.paternalLastName, session.value.user.maternalLastName].filter(Boolean).join(' ')
   : '')
+
+const roleTone = computed<'purple' | 'warning' | 'info'>(() => {
+  const code = session.value?.user.userType.code
+  if (code === 'superadmin') return 'purple'
+  if (code === 'admin') return 'warning'
+  return 'info'
+})
 
 function clearSession(isExpired = false) {
   clearTimeout(expirationTimer)
@@ -114,7 +121,25 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <UiBasePage fluid class="session-page">
+  <UiBasePage v-if="!loading && session" fluid class="portal-page">
+    <div class="portal-container">
+      <UiPageHeader
+        eyebrow="Portal institucional"
+        :title="`Bienvenido, ${fullName}`"
+        description="Selecciona un módulo para acceder con tu sesión institucional."
+      >
+        <div class="portal-actions">
+          <UiBadge :tone="roleTone">{{ session.user.userType.name }}</UiBadge>
+          <UiButton variant="secondary" :loading="submitting" @click="closeSession">Cerrar sesión</UiButton>
+        </div>
+      </UiPageHeader>
+      <UiLayout kind="stack">
+        <UiAlert v-if="error" tone="danger">{{ error }}</UiAlert>
+        <ModulesPanel :key="sessionVersion" :admin="session.user.userType.code === 'superadmin'" @invalid-session="clearSession(true)" />
+      </UiLayout>
+    </div>
+  </UiBasePage>
+  <UiBasePage v-else fluid class="session-page">
     <div class="session-intro">
       <div class="session-intro__content">
         <span class="session-intro__line" aria-hidden="true"></span>
@@ -127,18 +152,6 @@ onUnmounted(() => {
     <div class="session-content">
       <UiCard v-if="loading" class="session-card">
         <p role="status">Consultando tu sesión…</p>
-      </UiCard>
-      <UiCard v-else-if="session" class="session-card session-card--dashboard">
-        <UiLayout kind="stack">
-          <div>
-            <p class="session-eyebrow">Bienvenida</p>
-            <h2>Bienvenido, {{ fullName }}.</h2>
-            <p class="session-description">Tipo de usuario: <strong>{{ session.user.userType.name }}</strong></p>
-          </div>
-          <UiAlert v-if="error" tone="danger">{{ error }}</UiAlert>
-          <ModulesPanel :key="sessionVersion" :admin="session.user.userType.code === 'superadmin'" @invalid-session="clearSession(true)" />
-          <div><UiButton variant="secondary" :loading="submitting" @click="closeSession">Cerrar sesión</UiButton></div>
-        </UiLayout>
       </UiCard>
       <UiCard v-else class="session-card">
         <p class="session-eyebrow">Acceso institucional</p>
@@ -168,6 +181,12 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+.portal-page { min-height: 100%; }
+.portal-container { width: 100%; max-width: 1280px; margin: 0 auto; padding: 32px; }
+.portal-page :deep(.intro) { flex-wrap: wrap; align-items: flex-end; gap: 16px 24px; padding-bottom: 24px; border-bottom: 1px solid var(--color-border); }
+.portal-page :deep(.eyebrow) { color: var(--color-accent); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 8px; }
+.portal-page :deep(h1) { overflow-wrap: anywhere; }
+.portal-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .session-page { display: grid; grid-template-columns: 5fr 7fr; min-height: 100%; }
 .session-intro { display: flex; flex-direction: column; justify-content: space-between; gap: 48px; padding: clamp(64px, 12vw, 172px) clamp(32px, 5vw, 72px) 64px; background: var(--color-primary-tint); }
 .session-intro__line { display: block; width: 42px; height: 4px; margin-bottom: 26px; background: var(--color-accent); }
@@ -192,6 +211,7 @@ onUnmounted(() => {
 .google-mark { width: 19px; flex: none; color: #4285f4; font-size: 24px; font-weight: 700; line-height: 1; }
 .session-hint { margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--color-border); font-size: 13px; }
 @media (max-width: 800px) {
+  .portal-container { padding: 24px 16px 32px; }
   .session-page { grid-template-columns: 1fr; }
   .session-intro { padding: 48px 24px; }
   .session-intro__signature { display: none; }
