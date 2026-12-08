@@ -125,7 +125,7 @@ onUnmounted(() => {
     <div class="portal-container">
       <UiPageHeader
         eyebrow="Portal institucional"
-        :title="`Bienvenido, ${fullName}`"
+        :title="fullName"
         description="Selecciona un módulo para acceder con tu sesión institucional."
       >
         <div class="portal-actions">

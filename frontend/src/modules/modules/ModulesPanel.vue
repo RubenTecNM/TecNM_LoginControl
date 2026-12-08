@@ -263,7 +263,6 @@ onMounted(() => void run(load))
           v-for="m in filteredModules"
           :key="m.id"
           class="module-card"
-          :class="{ 'module-card--admin': m.adminOnly, 'module-card--warning': Boolean(m.debugWarning) }"
         >
           <div class="module-card__top">
             <span class="module-card__monogram" :class="{ 'module-card__monogram--admin': m.adminOnly }" aria-hidden="true">
@@ -494,27 +493,13 @@ onMounted(() => void run(load))
   display: flex;
   flex-direction: column;
   gap: 16px;
-  border-top: 4px solid var(--color-primary);
   transition: border-color 160ms ease, transform 160ms ease, box-shadow 160ms ease;
 }
 
 .module-card:hover {
   border-color: var(--color-border-medium);
-  border-top-color: var(--color-primary-hover);
   transform: translateY(-2px);
   box-shadow: var(--floating-shadow);
-}
-
-.module-card--admin {
-  border-top-color: var(--color-accent);
-}
-
-.module-card--admin:hover {
-  border-top-color: var(--color-accent);
-}
-
-.module-card--warning {
-  border-top-color: var(--color-warning);
 }
 
 .module-card__top {
