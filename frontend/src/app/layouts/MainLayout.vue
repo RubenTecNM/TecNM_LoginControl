@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { RouterView } from 'vue-router'
+import { RouterLink, RouterView } from 'vue-router'
 import { UiHeader, UiShell, UiSidebar, UiToggle } from '../../shared/components'
 import { useTheme } from '../../shared/composables/useTheme'
 import { headerNavigation, mainLayoutConfig, sidebarNavigation } from './mainLayout.config'
@@ -23,6 +23,7 @@ const { dark } = useTheme()
     <template #footer>
       <span>Tecnológico Nacional de México</span>
       <span>Campus Monclova</span>
+      <RouterLink to="/aviso-de-privacidad" class="footer-link">Aviso de privacidad</RouterLink>
     </template>
   </UiShell>
 </template>
@@ -31,4 +32,6 @@ const { dark } = useTheme()
 .main-shell :deep(.topbar) { border-bottom: 4px solid var(--color-accent); }
 .main-shell :deep(.brand-logo) { background: transparent; }
 .main-shell :deep(.ui-main) { padding: 0; }
+.footer-link { text-decoration: underline; text-underline-offset: 3px; }
+.footer-link:hover { color: var(--color-accent); }
 </style>

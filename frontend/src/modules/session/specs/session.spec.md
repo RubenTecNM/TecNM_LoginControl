@@ -5,7 +5,7 @@ Estado: implementado; la prueba con proveedores reales está pendiente de config
 ## Flujo
 
 - La página inicial ofrece iniciar sesión con Google o Microsoft. Cada acción inicia el flujo en el backend; el frontend no recibe tokens del proveedor ni el JWT en una URL.
-- Presentar el acceso sin sesión con una introducción institucional y una tarjeta de proveedores inspiradas en el diseño institucional. No mostrar campos de correo ni contraseña.
+- Presentar el acceso sin sesión con una introducción institucional y una tarjeta de proveedores inspiradas en el diseño institucional. No mostrar campos de correo ni contraseña. Incluir enlace público al Aviso de Privacidad Integral (`/aviso-de-privacidad`), accesible también desde el pie de página del layout.
 - Tras autenticarse, consultar `GET /api/session` y mostrar el portal autenticado a ancho completo con `UiBasePage` y `UiPageHeader`, mostrando el nombre del usuario, la etiqueta del tipo actual mediante `UiBadge`, el botón de cierre de sesión y el panel de módulos disponibles (`ModulesPanel`). Solo `superadmin` accede a los controles administrativos de módulos conforme a [acceso a módulos](../../modules/specs/modules.spec.md).
 - Consultar al cargar la página y al regresar a la pestaña; no ejecutar heartbeat. Con el vencimiento recibido, actualizar la interfaz cuando se cumpla la hora y solicitar iniciar sesión de nuevo. Al reabrir o volver a la pestaña se consulta el estado real al backend.
 - Si la consulta responde `401`, mostrar inicio de sesión; si hay un error de red o del servidor, informar en español y permitir reintentar sin afirmar que el usuario no existe. Un fallo de autenticación muestra un mensaje genérico.

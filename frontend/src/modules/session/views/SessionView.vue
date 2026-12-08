@@ -2,7 +2,7 @@
 import axios from 'axios'
 import { ModulesPanel } from '../../modules'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { UiAlert, UiBadge, UiBasePage, UiButton, UiCard, UiLayout, UiPageHeader } from '../../../shared/components'
 import { getSession, login, logout, type Session } from '../api/session'
 
@@ -174,7 +174,10 @@ onUnmounted(() => {
             </UiButton>
           </template>
         </div>
-        <p class="session-hint">Elige una opción para acceder a tu cuenta.</p>
+        <p class="session-hint">
+          Elige una opción para acceder a tu cuenta. Consulta el
+          <RouterLink to="/aviso-de-privacidad" class="session-privacy-link">Aviso de privacidad</RouterLink>.
+        </p>
       </UiCard>
     </div>
   </UiBasePage>
@@ -210,6 +213,8 @@ onUnmounted(() => {
 .microsoft-mark i:nth-child(4) { background: #ffba08; }
 .google-mark { width: 19px; flex: none; color: #4285f4; font-size: 24px; font-weight: 700; line-height: 1; }
 .session-hint { margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--color-border); font-size: 13px; }
+.session-privacy-link { color: var(--color-primary); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+:global([data-theme="dark"] .session-privacy-link) { color: var(--color-info); }
 @media (max-width: 800px) {
   .portal-container { padding: 24px 16px 32px; }
   .session-page { grid-template-columns: 1fr; }
