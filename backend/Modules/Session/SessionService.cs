@@ -215,7 +215,7 @@ public sealed class SessionService(TecNMDbContext db, IConfiguration configurati
                 {
                     UserId = user.Id,
                     EnrollmentNumber = enrollment,
-                    Career = null,
+                    CareerId = null,
                     Semester = null
                 };
                 db.Add(student);
@@ -329,12 +329,13 @@ public sealed class SessionService(TecNMDbContext db, IConfiguration configurati
             var user = await db.Set<User>()
                 .Include(item => item.UserType)
                 .Include(item => item.Student)
+                    .ThenInclude(student => student!.Career)
                 .AsNoTracking()
                 .SingleOrDefaultAsync(item => item.Id == id, cancellationToken);
             if (user is null) return null;
             var student = user.Student is null
                 ? null
-                : new SessionStudent(user.Student.EnrollmentNumber, user.Student.Career, user.Student.Semester);
+                : new SessionStudent(user.Student.EnrollmentNumber, user.Student.CareerId, user.Student.Career?.Name, user.Student.Semester);
             return new SessionResponse(new SessionUser(user.Id, user.FirstNames, user.PaternalLastName, user.MaternalLastName,
                 new SessionUserType(user.UserType.Code, user.UserType.Name), student), new DateTimeOffset(validatedToken.ValidTo, TimeSpan.Zero), sessionId);
         }
@@ -342,22 +343,27 @@ public sealed class SessionService(TecNMDbContext db, IConfiguration configurati
         catch (ArgumentException) { return null; }
     }
 
-    public static readonly IReadOnlyList<string> AllowedCareers =
-    [
-        "Ingeniería Informática",
-        "Ingeniería Industrial",
-        "Ingeniería Electrónica",
-        "Ingeniería en Gestión Empresarial",
-        "Ingeniería en Energías Sustentables"
-    ];
-
     public const int MinSemester = 1;
     public const int MaxSemester = 14;
 
-    public async Task<StudentProfileUpdateResult> UpdateStudentProfileAsync(Guid userId, string? career, int? semester, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<SessionCareer>> GetCareersAsync(CancellationToken cancellationToken) =>
+        await db.Set<Career>()
+            .AsNoTracking()
+            .OrderBy(career => career.Name)
+            .Select(career => new SessionCareer(career.Id, career.Name))
+            .ToListAsync(cancellationToken);
+
+    public async Task<StudentProfileUpdateResult> UpdateStudentProfileAsync(Guid userId, Guid? careerId, int? semester, CancellationToken cancellationToken)
     {
-        var normalizedCareer = career?.Trim() ?? "";
-        if (!AllowedCareers.Contains(normalizedCareer, StringComparer.Ordinal))
+        if (careerId is null || careerId == Guid.Empty)
+        {
+            return new StudentProfileUpdateResult(StudentProfileUpdateStatus.Invalid, null, "Selecciona una carrera válida del catálogo institucional.");
+        }
+
+        var career = await db.Set<Career>()
+            .AsNoTracking()
+            .SingleOrDefaultAsync(item => item.Id == careerId.Value, cancellationToken);
+        if (career is null)
         {
             return new StudentProfileUpdateResult(StudentProfileUpdateStatus.Invalid, null, "Selecciona una carrera válida del catálogo institucional.");
         }
@@ -373,13 +379,13 @@ public sealed class SessionService(TecNMDbContext db, IConfiguration configurati
             return new StudentProfileUpdateResult(StudentProfileUpdateStatus.NotFound, null, null);
         }
 
-        student.Career = normalizedCareer;
+        student.CareerId = career.Id;
         student.Semester = semester.Value;
         await db.SaveChangesAsync(cancellationToken);
 
         return new StudentProfileUpdateResult(
             StudentProfileUpdateStatus.Updated,
-            new SessionStudent(student.EnrollmentNumber, student.Career, student.Semester),
+            new SessionStudent(student.EnrollmentNumber, career.Id, career.Name, student.Semester),
             null);
     }
 
@@ -410,9 +416,10 @@ public sealed class SessionService(TecNMDbContext db, IConfiguration configurati
 }
 
 public sealed record SessionUserType(string Code, string Name);
-public sealed record SessionStudent(string EnrollmentNumber, string? Career, int? Semester);
+public sealed record SessionCareer(Guid Id, string Name);
+public sealed record SessionStudent(string EnrollmentNumber, Guid? CareerId, string? CareerName, int? Semester);
 public sealed record SessionUser(Guid Id, string FirstNames, string PaternalLastName, string? MaternalLastName, SessionUserType UserType, SessionStudent? Student = null);
 public sealed record SessionResponse(SessionUser User, DateTimeOffset ExpiresAt, Guid SessionId);
-public sealed record UpdateStudentProfileRequest(string? Career, int? Semester);
+public sealed record UpdateStudentProfileRequest(Guid? CareerId, int? Semester);
 public enum StudentProfileUpdateStatus { Updated, Invalid, NotFound }
 public sealed record StudentProfileUpdateResult(StudentProfileUpdateStatus Status, SessionStudent? Student, string? ErrorMessage);

@@ -7,7 +7,8 @@ namespace TecNM.Api.Modules.ModuleAccess;
 
 public sealed record ModuleUserStudentDto(
     string EnrollmentNumber,
-    string? Career,
+    Guid? CareerId,
+    string? CareerName,
     int? Semester);
 
 public sealed record ModuleUserQueryDto(
@@ -171,6 +172,7 @@ public sealed class ModuleUserQueryService(TecNMDbContext db)
         db.Set<User>()
             .Include(u => u.UserType)
             .Include(u => u.Student)
+                .ThenInclude(s => s!.Career)
             .AsNoTracking();
 
     private static Guid ParseUserId(string id)
@@ -191,7 +193,8 @@ public sealed class ModuleUserQueryService(TecNMDbContext db)
         var student = user.UserType.Code == "default" && user.Student is not null
             ? new ModuleUserStudentDto(
                 user.Student.EnrollmentNumber,
-                user.Student.Career,
+                user.Student.CareerId,
+                user.Student.Career?.Name,
                 user.Student.Semester)
             : null;
 

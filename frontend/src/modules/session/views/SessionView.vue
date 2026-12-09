@@ -35,7 +35,7 @@ const roleTone = computed<'purple' | 'warning' | 'info'>(() => {
 
 const needsStudentRegistration = computed(() => {
   const student = session.value?.user.student
-  return Boolean(student && (student.career === null || student.semester === null))
+  return Boolean(student && (student.careerId === null || student.semester === null))
 })
 
 function onStudentUpdated(student: StudentProfile) {
@@ -47,7 +47,7 @@ function onStudentUpdated(student: StudentProfile) {
       student,
     },
   }
-  if (student.career !== null && student.semester !== null) {
+  if (student.careerId !== null && student.semester !== null) {
     studentDialogOpen.value = false
   }
 }
@@ -77,7 +77,7 @@ async function refreshSession() {
     session.value = result
     sessionVersion.value++
     expired.value = false
-    if (result.user.student && (result.user.student.career === null || result.user.student.semester === null)) {
+    if (result.user.student && (result.user.student.careerId === null || result.user.student.semester === null)) {
       studentDialogOpen.value = true
     } else {
       studentDialogOpen.value = false

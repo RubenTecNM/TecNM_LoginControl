@@ -11,8 +11,12 @@ public sealed class StudentConfiguration : IEntityTypeConfiguration<Student>
         builder.HasKey(student => student.UserId);
         builder.Property(student => student.UserId).HasColumnName("user_id");
         builder.Property(student => student.EnrollmentNumber).HasColumnName("enrollment_number").HasMaxLength(32).IsRequired();
-        builder.Property(student => student.Career).HasColumnName("career").HasMaxLength(150);
+        builder.Property(student => student.CareerId).HasColumnName("career_id");
         builder.Property(student => student.Semester).HasColumnName("semester");
+        builder.HasOne(student => student.Career)
+            .WithMany()
+            .HasForeignKey(student => student.CareerId)
+            .OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(student => student.User)
             .WithOne(user => user.Student)
             .HasForeignKey<Student>(student => student.UserId)

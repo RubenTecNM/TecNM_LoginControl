@@ -1,8 +1,14 @@
 import { http } from '../../../shared/api/http'
 
+export interface StudentCareer {
+  id: string
+  name: string
+}
+
 export interface StudentProfile {
   enrollmentNumber: string
-  career: string | null
+  careerId: string | null
+  careerName: string | null
   semester: number | null
 }
 
@@ -18,14 +24,6 @@ export interface Session {
   expiresAt: string
 }
 
-export const STUDENT_CAREERS = [
-  'Ingeniería Informática',
-  'Ingeniería Industrial',
-  'Ingeniería Electrónica',
-  'Ingeniería en Gestión Empresarial',
-  'Ingeniería en Energías Sustentables',
-] as const
-
 export const STUDENT_SEMESTERS = Array.from({ length: 14 }, (_, index) => index + 1)
 
 export async function getSession(): Promise<Session> {
@@ -33,7 +31,12 @@ export async function getSession(): Promise<Session> {
   return response.data
 }
 
-export async function updateStudentProfile(payload: { career: string; semester: number }): Promise<StudentProfile> {
+export async function getStudentCareers(): Promise<StudentCareer[]> {
+  const response = await http.get<StudentCareer[]>('/session/careers', { withCredentials: true })
+  return response.data
+}
+
+export async function updateStudentProfile(payload: { careerId: string; semester: number }): Promise<StudentProfile> {
   const response = await http.put<StudentProfile>('/session/student', payload, { withCredentials: true })
   return response.data
 }

@@ -86,7 +86,7 @@ public sealed class ModuleUserQueryTests
             Student = new Student
             {
                 EnrollmentNumber = enrollmentWithDetails,
-                Career = "Ingeniería en Sistemas Computacionales",
+                CareerId = Guid.Parse("00000000-0000-4000-8000-000000000101"),
                 Semester = 7
             }
         };
@@ -103,7 +103,7 @@ public sealed class ModuleUserQueryTests
             Student = new Student
             {
                 EnrollmentNumber = enrollmentNullDetails,
-                Career = null,
+                CareerId = null,
                 Semester = null
             }
         };
@@ -130,7 +130,7 @@ public sealed class ModuleUserQueryTests
             Student = new Student
             {
                 EnrollmentNumber = docenteStudentEnrollment,
-                Career = "No debe serializarse",
+                CareerId = Guid.Parse("00000000-0000-4000-8000-000000000102"),
                 Semester = 2
             }
         };
@@ -195,7 +195,8 @@ public sealed class ModuleUserQueryTests
                 Assert.Equal(studentDetailed.MicrosoftEmail, root.GetProperty("microsoftEmail").GetString());
                 Assert.True(root.TryGetProperty("student", out var studentProp));
                 Assert.Equal(enrollmentWithDetails, studentProp.GetProperty("enrollmentNumber").GetString());
-                Assert.Equal("Ingeniería en Sistemas Computacionales", studentProp.GetProperty("career").GetString());
+                Assert.Equal(Guid.Parse("00000000-0000-4000-8000-000000000101"), studentProp.GetProperty("careerId").GetGuid());
+                Assert.Equal("Ingeniería Informática", studentProp.GetProperty("careerName").GetString());
                 Assert.Equal(7, studentProp.GetProperty("semester").GetInt32());
             }
 
@@ -208,7 +209,8 @@ public sealed class ModuleUserQueryTests
                 AssertNoSensitiveFieldsAndValidNoStore(resp, root);
                 Assert.True(root.TryGetProperty("student", out var studentProp));
                 Assert.Equal(enrollmentNullDetails, studentProp.GetProperty("enrollmentNumber").GetString());
-                Assert.Equal(JsonValueKind.Null, studentProp.GetProperty("career").ValueKind);
+                Assert.Equal(JsonValueKind.Null, studentProp.GetProperty("careerId").ValueKind);
+                Assert.Equal(JsonValueKind.Null, studentProp.GetProperty("careerName").ValueKind);
                 Assert.Equal(JsonValueKind.Null, studentProp.GetProperty("semester").ValueKind);
             }
 

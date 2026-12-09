@@ -1,7 +1,13 @@
 using System.IdentityModel.Tokens.Jwt;
+using System.Net;
+using System.Net.Http.Json;
 using System.Security.Claims;
+using System.Text.Json;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.IdentityModel.Tokens;
 using TecNM.Api.Data;
 using TecNM.Api.Modules.Session;
@@ -150,7 +156,7 @@ public sealed class SessionTests
             var studentGoogleRow = await db.Set<Student>().AsNoTracking().SingleOrDefaultAsync(student => student.UserId == studentGoogle.Id);
             Assert.NotNull(studentGoogleRow);
             Assert.Equal(googleEnrollment, studentGoogleRow!.EnrollmentNumber);
-            Assert.Null(studentGoogleRow.Career);
+            Assert.Null(studentGoogleRow.CareerId);
             Assert.Null(studentGoogleRow.Semester);
 
             var studentMicrosoft = await service.FindAuthorizedUserAsync("microsoft", Principal(
@@ -161,7 +167,7 @@ public sealed class SessionTests
             var studentMicrosoftRow = await db.Set<Student>().AsNoTracking().SingleOrDefaultAsync(student => student.UserId == studentMicrosoft.Id);
             Assert.NotNull(studentMicrosoftRow);
             Assert.Equal(microsoftEnrollment, studentMicrosoftRow!.EnrollmentNumber);
-            Assert.Null(studentMicrosoftRow.Career);
+            Assert.Null(studentMicrosoftRow.CareerId);
             Assert.Null(studentMicrosoftRow.Semester);
 
             Assert.Null(await service.FindAuthorizedUserAsync("google", Principal(
@@ -237,10 +243,11 @@ public sealed class SessionTests
             var studentRow = await db.Set<Student>().SingleOrDefaultAsync(s => s.UserId == existingStudentUser.Id);
             Assert.NotNull(studentRow);
             Assert.Equal(studentEnrollment, studentRow!.EnrollmentNumber);
-            Assert.Null(studentRow.Career);
+            Assert.Null(studentRow.CareerId);
             Assert.Null(studentRow.Semester);
 
-            studentRow.Career = "Ingeniería Industrial";
+            var industrialCareerId = Guid.Parse("00000000-0000-4000-8000-000000000102");
+            studentRow.CareerId = industrialCareerId;
             studentRow.Semester = 4;
             await db.SaveChangesAsync();
             db.ChangeTracker.Clear();
@@ -252,7 +259,7 @@ public sealed class SessionTests
             var studentsCount = await db.Set<Student>().CountAsync(s => s.UserId == existingStudentUser.Id);
             Assert.Equal(1, studentsCount);
             var persistedStudent = await db.Set<Student>().AsNoTracking().SingleAsync(s => s.UserId == existingStudentUser.Id);
-            Assert.Equal("Ingeniería Industrial", persistedStudent.Career);
+            Assert.Equal(industrialCareerId, persistedStudent.CareerId);
             Assert.Equal(4, persistedStudent.Semester);
 
             var teacherLogin = await service.FindAuthorizedUserAsync("google",
@@ -616,7 +623,7 @@ public sealed class SessionTests
             MicrosoftEmail = "docente.perfil@monclova.tecnm.mx"
         };
         db.AddRange(studentUser, docenteUser);
-        db.Add(new Student { UserId = studentUser.Id, EnrollmentNumber = "i21059999", Career = null, Semester = null });
+        db.Add(new Student { UserId = studentUser.Id, EnrollmentNumber = "i21059999", CareerId = null, Semester = null });
         await db.SaveChangesAsync();
         try
         {
@@ -626,37 +633,102 @@ public sealed class SessionTests
             var studentToken = service.CreateToken(studentUser, out _);
             var docenteToken = service.CreateToken(docenteUser, out _);
 
+            var careers = await service.GetCareersAsync(default);
+            Assert.Equal(7, careers.Count);
+            Assert.Equal(careers.OrderBy(c => c.Name).Select(c => c.Name), careers.Select(c => c.Name));
+
             var initialSession = await service.GetSessionAsync(studentToken, default);
             Assert.NotNull(initialSession?.User.Student);
             Assert.Equal("i21059999", initialSession!.User.Student!.EnrollmentNumber);
-            Assert.Null(initialSession.User.Student.Career);
+            Assert.Null(initialSession.User.Student.CareerId);
+            Assert.Null(initialSession.User.Student.CareerName);
             Assert.Null(initialSession.User.Student.Semester);
 
             var docenteSession = await service.GetSessionAsync(docenteToken, default);
             Assert.NotNull(docenteSession);
             Assert.Null(docenteSession!.User.Student);
 
-            var invalidCareer = await service.UpdateStudentProfileAsync(studentUser.Id, "Carrera Inventada", 5, default);
-            Assert.Equal(StudentProfileUpdateStatus.Invalid, invalidCareer.Status);
+            var informaticaId = Guid.Parse("00000000-0000-4000-8000-000000000101");
+            var energiasId = Guid.Parse("00000000-0000-4000-8000-000000000105");
 
-            var invalidSemesterLow = await service.UpdateStudentProfileAsync(studentUser.Id, "Ingeniería Informática", 0, default);
+            var nullCareer = await service.UpdateStudentProfileAsync(studentUser.Id, null, 5, default);
+            Assert.Equal(StudentProfileUpdateStatus.Invalid, nullCareer.Status);
+
+            var emptyCareer = await service.UpdateStudentProfileAsync(studentUser.Id, Guid.Empty, 5, default);
+            Assert.Equal(StudentProfileUpdateStatus.Invalid, emptyCareer.Status);
+
+            var unknownCareer = await service.UpdateStudentProfileAsync(studentUser.Id, Guid.Parse("00000000-0000-4000-8000-000000000999"), 5, default);
+            Assert.Equal(StudentProfileUpdateStatus.Invalid, unknownCareer.Status);
+
+            var invalidSemesterLow = await service.UpdateStudentProfileAsync(studentUser.Id, informaticaId, 0, default);
             Assert.Equal(StudentProfileUpdateStatus.Invalid, invalidSemesterLow.Status);
 
-            var invalidSemesterHigh = await service.UpdateStudentProfileAsync(studentUser.Id, "Ingeniería Informática", 15, default);
+            var invalidSemesterHigh = await service.UpdateStudentProfileAsync(studentUser.Id, informaticaId, 15, default);
             Assert.Equal(StudentProfileUpdateStatus.Invalid, invalidSemesterHigh.Status);
 
-            var notFound = await service.UpdateStudentProfileAsync(docenteUser.Id, "Ingeniería Informática", 5, default);
+            var notFound = await service.UpdateStudentProfileAsync(docenteUser.Id, informaticaId, 5, default);
             Assert.Equal(StudentProfileUpdateStatus.NotFound, notFound.Status);
 
-            var updated = await service.UpdateStudentProfileAsync(studentUser.Id, "Ingeniería en Energías Sustentables", 7, default);
+            var updated = await service.UpdateStudentProfileAsync(studentUser.Id, energiasId, 7, default);
             Assert.Equal(StudentProfileUpdateStatus.Updated, updated.Status);
             Assert.Equal("i21059999", updated.Student!.EnrollmentNumber);
-            Assert.Equal("Ingeniería en Energías Sustentables", updated.Student.Career);
+            Assert.Equal(energiasId, updated.Student.CareerId);
+            Assert.Equal("Ingeniería en Energías Sustentables", updated.Student.CareerName);
             Assert.Equal(7, updated.Student.Semester);
 
             var refreshedSession = await service.GetSessionAsync(studentToken, default);
-            Assert.Equal("Ingeniería en Energías Sustentables", refreshedSession!.User.Student!.Career);
+            Assert.Equal(energiasId, refreshedSession!.User.Student!.CareerId);
+            Assert.Equal("Ingeniería en Energías Sustentables", refreshedSession.User.Student.CareerName);
             Assert.Equal(7, refreshedSession.User.Student.Semester);
+
+            // HTTP controller check for GET /api/session/careers and PUT /api/session/student
+            var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = Environments.Production });
+            builder.Configuration.Sources.Clear();
+            builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Session:FrontendUrl"] = "https://localhost:5173",
+                ["Session:Issuer"] = "issuer",
+                ["Session:Audience"] = "audience",
+                ["Session:SigningKey"] = Convert.ToBase64String(new byte[32])
+            });
+            builder.Services.AddControllers().AddApplicationPart(typeof(SessionController).Assembly);
+            builder.Services.AddScoped<SessionService>();
+            builder.Services.AddDbContext<TecNMDbContext>(o => o.UseNpgsql(connection));
+            await using var app = builder.Build();
+            app.Urls.Add("http://127.0.0.1:0");
+            app.MapControllers();
+            await app.StartAsync();
+            using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
+
+            using (var unauthResp = await client.GetAsync("/api/session/careers"))
+            {
+                Assert.Equal(HttpStatusCode.Unauthorized, unauthResp.StatusCode);
+            }
+
+            using (var careersReq = new HttpRequestMessage(HttpMethod.Get, "/api/session/careers"))
+            {
+                careersReq.Headers.Add("Cookie", $"{SessionService.CookieName}={studentToken}");
+                using var careersResp = await client.SendAsync(careersReq);
+                Assert.Equal(HttpStatusCode.OK, careersResp.StatusCode);
+                using var doc = JsonDocument.Parse(await careersResp.Content.ReadAsStringAsync());
+                var items = doc.RootElement.EnumerateArray().ToList();
+                Assert.Equal(7, items.Count);
+                Assert.Contains(items, c => c.GetProperty("id").GetGuid() == informaticaId && c.GetProperty("name").GetString() == "Ingeniería Informática");
+            }
+
+            var mecatronicaId = Guid.Parse("00000000-0000-4000-8000-000000000106");
+            using (var putReq = new HttpRequestMessage(HttpMethod.Put, "/api/session/student"))
+            {
+                putReq.Headers.Add("Origin", "https://localhost:5173");
+                putReq.Headers.Add("Cookie", $"{SessionService.CookieName}={studentToken}");
+                putReq.Content = JsonContent.Create(new { careerId = mecatronicaId, semester = 9 });
+                using var putResp = await client.SendAsync(putReq);
+                Assert.Equal(HttpStatusCode.OK, putResp.StatusCode);
+                using var doc = JsonDocument.Parse(await putResp.Content.ReadAsStringAsync());
+                Assert.Equal(mecatronicaId, doc.RootElement.GetProperty("careerId").GetGuid());
+                Assert.Equal("Ingeniería Mecatrónica", doc.RootElement.GetProperty("careerName").GetString());
+                Assert.Equal(9, doc.RootElement.GetProperty("semester").GetInt32());
+            }
         }
         finally
         {

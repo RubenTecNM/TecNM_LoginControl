@@ -77,7 +77,7 @@ Solo incluye los datos del usuario; la propiedad `student` se omite:
 
 ### Alumno (`default` con registro en `students`)
 
-Incluye los datos del usuario más el objeto `student` (`career` y `semester` pueden ser `null` si el alumno aún no los registra):
+Incluye los datos del usuario más el objeto `student` (`careerId`, `careerName` y `semester` pueden ser `null` si el alumno aún no los registra):
 
 ```json
 {
@@ -89,7 +89,8 @@ Incluye los datos del usuario más el objeto `student` (`career` y `semester` pu
   "microsoftEmail": "i21050357@monclova.tecnm.mx",
   "student": {
     "enrollmentNumber": "i21050357",
-    "career": null,
+    "careerId": null,
+    "careerName": null,
     "semester": null
   }
 }
@@ -109,7 +110,8 @@ Incluye los datos del usuario más el objeto `student` (`career` y `semester` pu
       "microsoftEmail": "i21050357@monclova.tecnm.mx",
       "student": {
         "enrollmentNumber": "i21050357",
-        "career": null,
+        "careerId": null,
+        "careerName": null,
         "semester": null
       }
     }
@@ -129,7 +131,8 @@ Incluye los datos del usuario más el objeto `student` (`career` y `semester` pu
 | `microsoftEmail` | String \| `null` | Nullable | Correo institucional `@monclova.tecnm.mx`; el usuario puede tener uno o ambos correos. |
 | `student` | Object | Opcional (omitido) | Solo presente si el usuario es `default` y tiene registro en `students`; en otro caso la propiedad se omite. |
 | `student.enrollmentNumber` | String | No nulo (si existe `student`) | Matrícula del alumno. |
-| `student.career` | String \| `null` | Nullable | Carrera del alumno; `null` si aún no la registra. |
+| `student.careerId` | String (UUID) \| `null` | Nullable | UUID de la carrera del alumno en el catálogo `careers`; `null` si aún no la registra. |
+| `student.careerName` | String \| `null` | Nullable | Nombre de la carrera del alumno; `null` si aún no la registra. |
 | `student.semester` | Integer \| `null` | Nullable | Semestre del alumno; `null` si aún no lo registra. |
 
 ## 5. Códigos HTTP de respuesta

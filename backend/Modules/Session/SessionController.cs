@@ -24,13 +24,22 @@ public sealed class SessionController(SessionService sessions) : ControllerBase
         return result is null ? Unauthorized() : Ok(result);
     }
 
+    [HttpGet("careers")]
+    public async Task<IActionResult> GetCareers(CancellationToken cancellationToken)
+    {
+        var result = await sessions.GetSessionAsync(Request.Cookies[SessionService.CookieName], cancellationToken);
+        if (result is null) return Unauthorized();
+        var careers = await sessions.GetCareersAsync(cancellationToken);
+        return Ok(careers);
+    }
+
     [HttpPut("student")]
     public async Task<IActionResult> UpdateStudentProfile([FromBody] UpdateStudentProfileRequest? request, CancellationToken cancellationToken)
     {
         if (!sessions.IsTrustedOrigin(Request.Headers.Origin.ToString())) return StatusCode(403);
         var result = await sessions.GetSessionAsync(Request.Cookies[SessionService.CookieName], cancellationToken);
         if (result is null) return Unauthorized();
-        var update = await sessions.UpdateStudentProfileAsync(result.User.Id, request?.Career, request?.Semester, cancellationToken);
+        var update = await sessions.UpdateStudentProfileAsync(result.User.Id, request?.CareerId, request?.Semester, cancellationToken);
         return update.Status switch
         {
             StudentProfileUpdateStatus.Updated => Ok(update.Student),

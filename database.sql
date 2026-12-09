@@ -50,16 +50,31 @@ CREATE TABLE users (
 CREATE UNIQUE INDEX users_google_email_unique ON users (lower(google_email));
 CREATE UNIQUE INDEX users_microsoft_email_unique ON users (lower(microsoft_email));
 
+CREATE TABLE careers (
+    id uuid PRIMARY KEY,
+    name varchar(150) NOT NULL UNIQUE,
+    CONSTRAINT careers_name_not_blank CHECK (name ~ '[^[:space:]]')
+);
+
+INSERT INTO careers (id, name) VALUES
+    ('00000000-0000-4000-8000-000000000101', 'Ingeniería Informática'),
+    ('00000000-0000-4000-8000-000000000102', 'Ingeniería Industrial'),
+    ('00000000-0000-4000-8000-000000000103', 'Ingeniería Electrónica'),
+    ('00000000-0000-4000-8000-000000000104', 'Ingeniería en Gestión Empresarial'),
+    ('00000000-0000-4000-8000-000000000105', 'Ingeniería en Energías Sustentables'),
+    ('00000000-0000-4000-8000-000000000106', 'Ingeniería Mecatrónica'),
+    ('00000000-0000-4000-8000-000000000107', 'Ingeniería Mecánica');
+
 CREATE TABLE students (
     user_id uuid PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
     enrollment_number varchar(32) NOT NULL,
-    career varchar(150),
+    career_id uuid REFERENCES careers (id),
     semester integer,
     CONSTRAINT students_enrollment_number_format CHECK (enrollment_number ~ '^[a-z]+[0-9]{8}$'),
-    CONSTRAINT students_career_not_blank CHECK (career IS NULL OR career ~ '[^[:space:]]'),
     CONSTRAINT students_semester_positive CHECK (semester IS NULL OR semester > 0)
 );
 CREATE UNIQUE INDEX students_enrollment_number_unique ON students (lower(enrollment_number));
+CREATE INDEX students_career_id_idx ON students (career_id);
 
 CREATE TABLE modules (
     id uuid PRIMARY KEY,

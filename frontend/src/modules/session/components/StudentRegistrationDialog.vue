@@ -3,9 +3,10 @@ import axios from 'axios'
 import { computed, ref, watch } from 'vue'
 import { UiAlert, UiButton, UiDialog, UiField } from '../../../shared/components'
 import {
-  STUDENT_CAREERS,
+  getStudentCareers,
   STUDENT_SEMESTERS,
   updateStudentProfile,
+  type StudentCareer,
   type StudentProfile,
 } from '../api/session'
 
@@ -20,16 +21,20 @@ const emit = defineEmits<{
   invalidSession: []
 }>()
 
-const career = ref('')
+const careerId = ref('')
 const semester = ref('')
+const careers = ref<StudentCareer[]>([])
+const loadingCareers = ref(false)
+const careersLoaded = ref(false)
+const careersError = ref('')
 const careerError = ref('')
 const semesterError = ref('')
 const formError = ref('')
 const saving = ref(false)
 
 const careerOptions = computed(() => [
-  { value: '', label: 'Selecciona tu carrera' },
-  ...STUDENT_CAREERS.map(item => ({ value: item, label: item })),
+  { value: '', label: loadingCareers.value ? 'Cargando carreras…' : 'Selecciona tu carrera' },
+  ...careers.value.map(item => ({ value: item.id, label: item.name })),
 ])
 
 const semesterOptions = computed(() => [
@@ -38,10 +43,7 @@ const semesterOptions = computed(() => [
 ])
 
 function syncFromProps(student: StudentProfile) {
-  const validCareer = student.career && STUDENT_CAREERS.includes(student.career as (typeof STUDENT_CAREERS)[number])
-    ? student.career
-    : ''
-  career.value = validCareer
+  careerId.value = student.careerId ?? ''
   semester.value = student.semester !== null && student.semester >= 1 && student.semester <= 14
     ? String(student.semester)
     : ''
@@ -50,18 +52,45 @@ function syncFromProps(student: StudentProfile) {
   formError.value = ''
 }
 
+async function loadCareers(force = false) {
+  if (loadingCareers.value || (careersLoaded.value && !force)) return
+  loadingCareers.value = true
+  careersError.value = ''
+  try {
+    careers.value = await getStudentCareers()
+    careersLoaded.value = true
+  } catch (cause) {
+    if (axios.isAxiosError(cause)) {
+      if (cause.response?.status === 401) {
+        open.value = false
+        emit('invalidSession')
+        return
+      }
+      const message = (cause.response?.data as { message?: string } | undefined)?.message
+      careersError.value = message || 'No fue posible cargar el catálogo de carreras. Inténtalo nuevamente.'
+    } else {
+      careersError.value = 'No fue posible cargar el catálogo de carreras. Inténtalo nuevamente.'
+    }
+  } finally {
+    loadingCareers.value = false
+  }
+}
+
 watch(() => props.student, syncFromProps, { immediate: true })
 watch(open, isOpen => {
-  if (isOpen) syncFromProps(props.student)
-})
+  if (isOpen) {
+    syncFromProps(props.student)
+    void loadCareers()
+  }
+}, { immediate: true })
 
 async function handleSubmit() {
-  if (saving.value) return
+  if (saving.value || loadingCareers.value) return
   careerError.value = ''
   semesterError.value = ''
   formError.value = ''
 
-  if (!career.value) {
+  if (!careerId.value) {
     careerError.value = 'Selecciona una carrera del catálogo institucional.'
   }
 
@@ -75,7 +104,7 @@ async function handleSubmit() {
   saving.value = true
   try {
     const updated = await updateStudentProfile({
-      career: career.value,
+      careerId: careerId.value,
       semester: parsedSemester,
     })
     open.value = false
@@ -105,6 +134,14 @@ async function handleSubmit() {
     </p>
     <form id="student-registration-form" class="student-dialog__form" novalidate @submit.prevent="handleSubmit">
       <UiAlert v-if="formError" tone="danger">{{ formError }}</UiAlert>
+      <UiAlert v-if="careersError" tone="danger">
+        <div class="student-dialog__retry">
+          <span>{{ careersError }}</span>
+          <UiButton type="button" variant="secondary" :disabled="loadingCareers || saving" @click="loadCareers(true)">
+            Reintentar
+          </UiButton>
+        </div>
+      </UiAlert>
       <UiField
         label="Matrícula"
         :model-value="student.enrollmentNumber"
@@ -112,12 +149,12 @@ async function handleSubmit() {
         disabled
       />
       <UiField
-        v-model="career"
+        v-model="careerId"
         as="select"
         label="Carrera"
         :options="careerOptions"
         :error="careerError"
-        :disabled="saving"
+        :disabled="saving || loadingCareers"
         required
       />
       <UiField
@@ -134,7 +171,7 @@ async function handleSubmit() {
       <UiButton type="button" variant="secondary" :disabled="saving" @click="open = false">
         Más tarde
       </UiButton>
-      <UiButton type="submit" form="student-registration-form" :loading="saving" :disabled="saving">
+      <UiButton type="submit" form="student-registration-form" :loading="saving" :disabled="saving || loadingCareers || Boolean(careersError)">
         Guardar registro
       </UiButton>
     </template>
@@ -151,6 +188,14 @@ async function handleSubmit() {
   display: grid;
   gap: 16px;
   margin-bottom: 24px;
+}
+
+.student-dialog__retry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
 }
 
 .student-dialog :deep(.row) {
